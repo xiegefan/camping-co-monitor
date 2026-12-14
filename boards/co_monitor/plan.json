@@ -23,7 +23,7 @@
         {"ref": "R1", "lib": "Device:R_Small_US", "value": "5.1k", "at": [-6, 12], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF5101TCE", "fields": {"LCSC": "C25905"}},
         {"ref": "C3", "lib": "Device:C_Small", "value": "4.7uF", "at": [-8, -8], "text": "left", "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A475KO8NNNC", "fields": {"LCSC": "C19666"}},
         {"ref": "U4", "lib": "Battery_Management:TP4057", "value": "TP4057", "at": [18, -4], "fp": "Package_TO_SOT_SMD:SOT-23-6", "mpn": "TP4057-42-SOT26-R", "fields": {"LCSC": "C12044"}},
-        {"ref": "R3", "lib": "Device:R_Small_US", "value": "4.3k", "at": [30, 4], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4301TCE", "fields": {"LCSC": "C25897"}},
+        {"ref": "R3", "lib": "Device:R_Small_US", "value": "4.7k", "at": [30, 4], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4701TCE", "fields": {"LCSC": "C25900"}},
         {"ref": "C4", "lib": "Device:C_Small", "value": "4.7uF", "at": [38, -2], "text": "left", "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A475KO8NNNC", "fields": {"LCSC": "C19666"}},
         {"ref": "J2", "lib": "Connector_Generic:Conn_01x02", "value": "JST-PH 2P", "at": [50, 8], "text": "right", "fp": "Connector_JST:JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal", "mpn": "2.0-2P WT", "fields": {"LCSC": "C668620"}},
         {"ref": "TP1", "lib": "Connector:TestPoint", "value": "BAT_RAW", "at": [38, -10], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
@@ -31,7 +31,7 @@
         {"ref": "TP2", "lib": "Connector:TestPoint", "value": "BAT_SYS", "at": [66, -10], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
         {"ref": "R4", "lib": "Device:R_Small_US", "value": "100k", "at": [8, 18], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "R5", "lib": "Device:R_Small_US", "value": "100k", "at": [8, 26], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
-        {"ref": "Q5", "lib": "Transistor_FET:2N7002", "value": "2N7002", "at": [20, 22], "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "2N7002", "fields": {"LCSC": "C8545"}},
+        {"ref": "Q5", "lib": "Transistor_FET:AO3400A", "value": "AO3400A", "at": [20, 22], "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "AO3400A", "fields": {"LCSC": "C20917"}},
         {"ref": "R6", "lib": "Device:R_Small_US", "value": "100k", "at": [22, 12], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}}
       ],
       "wires": [
@@ -92,11 +92,11 @@
       "parts": [
         {"ref": "C5", "lib": "Device:C_Small", "value": "1uF", "at": [-16, 2], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
         {"ref": "U2", "lib": "Regulator_Linear:TPS7A0530PDBV", "value": "TPS7A0230PDBVR", "at": [0, 0], "fp": "Package_TO_SOT_SMD:SOT-23-5", "mpn": "TPS7A0230PDBVR", "fields": {"LCSC": "C3747031"}},
-        {"ref": "C6", "lib": "Device:C_Small", "value": "2.2uF", "at": [16, 2], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A225MQ5NSNC", "fields": {"LCSC": "C12530"}},
+        {"ref": "C6", "lib": "Device:C_Small", "value": "4.7uF", "at": [16, 2], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A475KO8NNNC", "fields": {"LCSC": "C19666"}},
         {"ref": "TP3", "lib": "Connector:TestPoint", "value": "3V0", "at": [24, -4], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
         {"ref": "Q2", "lib": "Transistor_FET:AO3401A", "value": "AO3401A", "at": [4, 22], "rot": 270, "text": "below", "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "AO3401A", "fields": {"LCSC": "C15127"}},
         {"ref": "R7", "lib": "Device:R_Small_US", "value": "100k", "at": [-4, 16], "text": "right", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
-        {"ref": "Q3", "lib": "Transistor_FET:2N7002", "value": "2N7002", "at": [-14, 30], "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "2N7002", "fields": {"LCSC": "C8545"}},
+        {"ref": "Q3", "lib": "Transistor_FET:AO3400A", "value": "AO3400A", "at": [-14, 30], "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "AO3400A", "fields": {"LCSC": "C20917"}},
         {"ref": "R8", "lib": "Device:R_Small_US", "value": "100k", "at": [-22, 34], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "R9", "lib": "Device:R_Small_US", "value": "100k", "at": [16, 26], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "R10", "lib": "Device:R_Small_US", "value": "100k", "at": [16, 34], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
@@ -142,10 +142,10 @@
         {"ref": "C8", "lib": "Device:C_Small", "value": "10uF", "at": [-24, -32], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A106KP8NNNC", "fields": {"LCSC": "C19702"}},
         {"ref": "C9", "lib": "Device:C_Small", "value": "100nF", "at": [-16, -32], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
         {"ref": "Y1", "lib": "Device:Crystal_Small", "value": "32.768kHz", "at": [-36, -18], "fp": "Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm", "mpn": "Q13FC13500004", "fields": {"LCSC": "C32346"}},
-        {"ref": "C1", "lib": "Device:C_Small", "value": "18pF", "at": [-40, -12], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C180JB5NNNC", "fields": {"LCSC": "C1552"}},
-        {"ref": "C2", "lib": "Device:C_Small", "value": "18pF", "at": [-32, -12], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C180JB5NNNC", "fields": {"LCSC": "C1552"}},
+        {"ref": "C1", "lib": "Device:C_Small", "value": "18pF", "at": [-40, -12], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C180JB5NNNC", "fields": {"LCSC": "C1549"}},
+        {"ref": "C2", "lib": "Device:C_Small", "value": "18pF", "at": [-32, -12], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C180JB5NNNC", "fields": {"LCSC": "C1549"}},
         {"ref": "R11", "lib": "Device:R_Small_US", "value": "10k", "at": [-44, 0], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1002TCE", "fields": {"LCSC": "C25744"}},
-        {"ref": "C22", "lib": "Device:C_Small", "value": "100nF", "at": [-44, 6], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "C22", "lib": "Device:C_Small", "value": "100nF (DNP)", "at": [-44, 6], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "DNP"},
         {"ref": "J3", "lib": "Connector_Generic:Conn_01x05", "value": "SWD_5P", "at": [-26, 20], "text": "right", "fp": "Connector_PinHeader_1.27mm:PinHeader_1x05_P1.27mm_Vertical", "mpn": "SWD_PAD_5P"},
         {"ref": "TP6", "lib": "Connector:TestPoint", "value": "SWDIO", "at": [-38, 16], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
         {"ref": "TP7", "lib": "Connector:TestPoint", "value": "SWCLK", "at": [-38, 22], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
@@ -216,10 +216,10 @@
       "color": "green",
       "parts": [
         {"ref": "U3", "lib": "co_monitor:LMP91000SDX", "value": "LMP91000SDX", "at": [0, 0], "fp": "Package_DFN_QFN:OnSemi_DFN-14-1EP_4x4mm_P0.5mm_EP2.7x3.4mm", "mpn": "LMP91000SDX/NOPB", "fields": {"LCSC": "C2651584"}},
-        {"ref": "J4", "lib": "Connector_Generic:Conn_01x02", "value": "ME2-CO", "at": [-34, -4], "text": "right", "fp": "Connector_PinSocket_2.54mm:PinSocket_1x02_P2.54mm_Vertical", "mpn": "ME2-CO-Phi14x5"},
+        {"ref": "J4", "lib": "Connector_Generic:Conn_01x02", "value": "ME2-CO", "at": [-34, -4], "text": "right", "fp": "co_monitor:ME2-CO-Phi14x5_Socket", "mpn": "ME2-CO-Phi14x5"},
         {"ref": "J5", "lib": "Connector_Generic:Conn_01x02", "value": "JMP_CO", "at": [-32, -12], "text": "right", "fp": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "mpn": "PH_1x02_2.54"},
         {"ref": "R13", "lib": "Device:R_Small_US", "value": "0R", "at": [-18, -6], "rot": 90, "text": "below", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF0000TCE", "fields": {"LCSC": "C17168"}},
-        {"ref": "C12", "lib": "Device:C_Small", "value": "10nF C0G", "at": [-18, 12], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C103JB5NNNC", "fields": {"LCSC": "C15195"}},
+        {"ref": "C12", "lib": "Device:C_Small", "value": "10nF C0G", "at": [-18, 12], "text": "left", "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10C103JB8NNNC", "fields": {"LCSC": "C389113"}},
         {"ref": "R14", "lib": "Device:R_Small_US", "value": "DNP", "at": [-28, 12], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "DNP"},
         {"ref": "R12", "lib": "Device:R_Small_US", "value": "100R", "at": [-26, -20], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1000TCE", "fields": {"LCSC": "C25076"}},
         {"ref": "C10", "lib": "Device:C_Small", "value": "1uF", "at": [-18, -18], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
@@ -342,17 +342,17 @@
       "title": "7. Piezo Alarm Driver (VBAT Direct, PAM8904E)",
       "color": "magenta",
       "parts": [
-        {"ref": "U5", "lib": "co_monitor:PAM8904EGPR", "value": "PAM8904EGPR", "at": [0, 0], "fp": "Package_DFN_QFN:UQFN-12-1EP_2x2mm_P0.4mm_EP1.1x1.1mm", "mpn": "PAM8904EGPR", "fields": {"LCSC": "C510550"}},
+        {"ref": "U5", "lib": "co_monitor:PAM8904EGPR", "value": "PAM8904EGPR", "at": [0, 0], "fp": "co_monitor:PAM8904EGPR", "mpn": "PAM8904EGPR", "fields": {"LCSC": "C510550"}},
         {"ref": "C14", "lib": "Device:C_Small", "value": "10uF", "at": [-18, -12], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A106KP8NNNC", "fields": {"LCSC": "C19702"}},
         {"ref": "C15", "lib": "Device:C_Small", "value": "100nF", "at": [-10, -12], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
-        {"ref": "C16", "lib": "Device:C_Small", "value": "1uF 25V", "at": [10, -12], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10B105KA8NNNC", "fields": {"LCSC": "C28323"}},
-        {"ref": "C17", "lib": "Device:C_Small", "value": "1uF 16V", "at": [20, -6], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
-        {"ref": "C18", "lib": "Device:C_Small", "value": "1uF 16V", "at": [28, 0], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
+        {"ref": "C16", "lib": "Device:C_Small", "value": "1uF 50V", "at": [10, -12], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A105KB8NNNC", "fields": {"LCSC": "C15849"}},
+        {"ref": "C17", "lib": "Device:C_Small", "value": "1uF 50V", "at": [20, -6], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A105KB8NNNC", "fields": {"LCSC": "C15849"}},
+        {"ref": "C18", "lib": "Device:C_Small", "value": "1uF 50V", "at": [28, 0], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A105KB8NNNC", "fields": {"LCSC": "C15849"}},
         {"ref": "R16", "lib": "Device:R_Small_US", "value": "100k", "at": [-36, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "R17", "lib": "Device:R_Small_US", "value": "100k", "at": [-24, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "R18", "lib": "Device:R_Small_US", "value": "100k", "at": [-14, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "R19", "lib": "Device:R_Small_US", "value": "0R", "at": [18, 4], "rot": 90, "text": "below", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF0000TCE", "fields": {"LCSC": "C17168"}},
-        {"ref": "BZ1", "lib": "Device:Buzzer", "value": "PKLCS1212E4001", "at": [34, 6], "fp": "Buzzer_Beeper:Buzzer_TDK_PS1240P02BT_D12.2mm_H6.5mm", "mpn": "PKLCS1212E4001-R1", "fields": {"LCSC": "C113159"}}
+        {"ref": "BZ1", "lib": "Device:Buzzer", "value": "PKLCS1212E4001", "at": [34, 6], "fp": "co_monitor:PKLCS1212E4001-R1", "mpn": "PKLCS1212E4001-R1", "fields": {"LCSC": "C113159"}}
       ],
       "wires": [
         ["C14.1", "C15.1"],
@@ -392,7 +392,7 @@
       "title": "8. Side Tactile Button & RGB Status LED",
       "color": "brown",
       "parts": [
-        {"ref": "SW1", "lib": "Switch:SW_Push", "value": "TS24CA_Side", "at": [-18, 4], "fp": "Button_Switch_SMD:SW_SPST_CK_RS282G05A3", "mpn": "TS24CA-CB0.6-160gf", "fields": {"LCSC": "C56650233"}},
+        {"ref": "SW1", "lib": "Switch:SW_Push", "value": "TS24CA", "at": [-18, 4], "fp": "co_monitor:SW-SMD_2P-TS24CA", "mpn": "TS24CA", "fields": {"LCSC": "C393942"}},
         {"ref": "R25", "lib": "Device:R_Small_US", "value": "100k", "at": [-26, -2], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
         {"ref": "C23", "lib": "Device:C_Small", "value": "100nF", "at": [-26, 8], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
         {"ref": "R26", "lib": "Device:R_Small_US", "value": "470R", "at": [6, -4], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4700TCE", "fields": {"LCSC": "C25117"}},
@@ -436,8 +436,8 @@
     "1. Normal 3.0V mode: E73-2G4M08S1C VDD(19)&VDDH(23)=+3V0, DCCH(25)=NC, 32.768kHz XTAL on XL1/XL2.",
     "2. Reverse protection: TP4057 BAT->BAT_RAW (MLCC only); Q1 P-MOS (D=BAT_RAW, S=BAT_SYS, G=GND). Charge >0C only.",
     "3. LMP91000: internal 350k RTIA, BIAS=0%, MODECN=0x03, INT_Z=50%, RE=CE, R14=DNP. AIN1 monitors AFE_VDD.",
-    "4. ME2-CO-Phi14x5: socket mount (NO REFLOW); J5 storage short jumper. No test pad on WE high-Z node.",
-    "5. OLED: 0.49in 3.0V module, isolated I2C1 pull-ups on VDD_OLED after high-side P-MOS Q4 (0uA off).",
+    "4. ME2-CO-Phi14x5: socket mount (NO REFLOW, verify pitch/drill vs physical sensor before fab); J5 storage jumper; no TP on WE.",
+    "5. OLED J6: 0.49in 3.0V low-profile conn (verify pinout 1:GND/2:VCC/3:SCL/4:SDA & 3.0V compat), isolated I2C1 on VDD_OLED (0uA off).",
     "6. PAM8904E (47nF load) on BAT_SYS; FW uses 2x mode when VBAT>3.5V, 3x mode at low battery."
   ]
 }

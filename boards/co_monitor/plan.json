@@ -1,0 +1,443 @@
+{
+  "paper": "A3",
+  "title": "Portable Camping CO Monitor & Alarm",
+  "rev": "A",
+  "company": "DIY Hardware",
+  "comments": [
+    "Ultra-low-power BLE CO Monitor (nRF52840 + LMP91000 + ME2-CO-Phi14x5 + SHT40 + 0.49in OLED)",
+    "3.0V regulated domain (TPS7A0230, Iq=25nA), VBAT-direct piezo alarm (PAM8904E + Murata 12mm)"
+  ],
+  "rows": [
+    ["1. USB-C, LiPo Charger & Reverse Protection", "2. 3.0V Ultra-Low-Iq LDO & Switched VBAT ADC", "5. SHT40 Temp/Humidity & I2C0 Pull-ups"],
+    ["3. nRF52840 BLE MCU, 32.768kHz XTAL & SWD", ["4. CO Sensor (ME2-CO-Phi14x5) & LMP91000 AFE", "notes"], ["6. 0.49in OLED (3.0V) & Isolated Power/I2C1", "8. Side Tactile Button & RGB Status LED"]],
+    ["7. Piezo Alarm Driver (VBAT Direct, PAM8904E)", "legend"]
+  ],
+  "blocks": [
+    {
+      "title": "1. USB-C, LiPo Charger & Reverse Protection",
+      "color": "orange",
+      "parts": [
+        {"ref": "J1", "lib": "Connector:USB_C_Receptacle_PowerOnly_6P", "value": "TYPE-C 6P", "at": [-48, 0], "fp": "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x-0190_6P_TopMnt_Horizontal", "mpn": "TYPE-C 6P", "fields": {"LCSC": "C456012"}},
+        {"ref": "D1", "lib": "Power_Protection:USBLC6-2SC6", "value": "USBLC6-2SC6", "at": [-24, 4], "fp": "Package_TO_SOT_SMD:SOT-23-6", "mpn": "USBLC6-2SC6", "fields": {"LCSC": "C2827654"}},
+        {"ref": "R2", "lib": "Device:R_Small_US", "value": "5.1k", "at": [-16, 12], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF5101TCE", "fields": {"LCSC": "C25905"}},
+        {"ref": "R1", "lib": "Device:R_Small_US", "value": "5.1k", "at": [-6, 12], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF5101TCE", "fields": {"LCSC": "C25905"}},
+        {"ref": "C3", "lib": "Device:C_Small", "value": "4.7uF", "at": [-8, -8], "text": "left", "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A475KO8NNNC", "fields": {"LCSC": "C19666"}},
+        {"ref": "U4", "lib": "Battery_Management:TP4057", "value": "TP4057", "at": [18, -4], "fp": "Package_TO_SOT_SMD:SOT-23-6", "mpn": "TP4057-42-SOT26-R", "fields": {"LCSC": "C12044"}},
+        {"ref": "R3", "lib": "Device:R_Small_US", "value": "4.3k", "at": [30, 4], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4301TCE", "fields": {"LCSC": "C25897"}},
+        {"ref": "C4", "lib": "Device:C_Small", "value": "4.7uF", "at": [38, -2], "text": "left", "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A475KO8NNNC", "fields": {"LCSC": "C19666"}},
+        {"ref": "J2", "lib": "Connector_Generic:Conn_01x02", "value": "JST-PH 2P", "at": [50, 8], "text": "right", "fp": "Connector_JST:JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal", "mpn": "2.0-2P WT", "fields": {"LCSC": "C668620"}},
+        {"ref": "TP1", "lib": "Connector:TestPoint", "value": "BAT_RAW", "at": [38, -10], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "Q1", "lib": "Transistor_FET:AO3401A", "value": "AO3401A", "at": [52, -4], "rot": 90, "text": "above", "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "AO3401A", "fields": {"LCSC": "C15127"}},
+        {"ref": "TP2", "lib": "Connector:TestPoint", "value": "BAT_SYS", "at": [66, -10], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "R4", "lib": "Device:R_Small_US", "value": "100k", "at": [8, 18], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "R5", "lib": "Device:R_Small_US", "value": "100k", "at": [8, 26], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "Q5", "lib": "Transistor_FET:2N7002", "value": "2N7002", "at": [20, 22], "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "2N7002", "fields": {"LCSC": "C8545"}},
+        {"ref": "R6", "lib": "Device:R_Small_US", "value": "100k", "at": [22, 12], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}}
+      ],
+      "wires": [
+        ["J1.A9", [-32, -6], [-32, -12], [-24, -12], "D1.5"],
+        [[-24, -12], [-8, -12], "C3.1"],
+        [[-8, -12], [18, -12], "U4.4"],
+        ["C3.2", [-18, -6]],
+        ["J1.A5", "D1.1"],
+        ["D1.6", [-6, 4], "R1.1"],
+        ["J1.B5", "D1.3"],
+        ["D1.4", [-16, 6], "R2.1"],
+        ["U4.6", [30, -2], "R3.1"],
+        ["U4.3", [38, -6], "C4.1"],
+        [[38, -6], "TP1.1"],
+        [[38, -6], [44, -6], [44, 8], "J2.1"],
+        [[44, -6], "Q1.3"],
+        ["Q1.2", [62, -6], [66, -6], "TP2.1"],
+        [[66, -6], [72, -6]],
+        ["R4.2", "R5.1"],
+        [[8, 22], "Q5.1"],
+        ["Q5.3", "R6.2"]
+      ],
+      "power": [
+        {"at": [-24, -12], "net": "VBUS"},
+        {"pin": "J1.A12", "net": "GND"},
+        {"pin": "J1.SH", "net": "GND"},
+        {"pin": "D1.2", "net": "GND"},
+        {"pin": "R1.2", "net": "GND"},
+        {"pin": "R2.2", "net": "GND"},
+        {"pin": "C3.2", "net": "GND"},
+        {"pin": "U4.2", "net": "GND"},
+        {"pin": "R3.2", "net": "GND"},
+        {"pin": "C4.2", "net": "GND"},
+        {"pin": "J2.2", "net": "GND", "stub": 2, "drop": 2},
+        {"pin": "Q1.1", "net": "GND"},
+        {"at": [62, -6], "net": "BAT_SYS"},
+        {"pin": "R4.1", "net": "VBUS"},
+        {"pin": "R5.2", "net": "GND"},
+        {"pin": "Q5.2", "net": "GND"},
+        {"pin": "R6.1", "net": "+3V0"}
+      ],
+      "labels": [
+        {"pin": "U4.1", "net": "CHG_STAT_N", "stub": 3},
+        {"pin": "U4.5", "net": "CHG_STDBY_N", "stub": 3},
+        {"at": [-32, 4], "net": "USB_CC1", "dir": "top"},
+        {"at": [-6, 4], "net": "USB_CC1", "dir": "right"},
+        {"at": [-32, 6], "net": "USB_CC2", "dir": "bottom"},
+        {"at": [-16, 6], "net": "USB_CC2", "dir": "right"},
+        {"at": [30, -6], "net": "BAT_RAW", "dir": "top"},
+        {"at": [22, 16], "net": "VBUS_DET_N", "dir": "right"}
+      ],
+      "nc": [],
+      "flags": [[-14, -12], [-18, -6], [72, -6]]
+    },
+    {
+      "title": "2. 3.0V Ultra-Low-Iq LDO & Switched VBAT ADC",
+      "color": "red",
+      "parts": [
+        {"ref": "C5", "lib": "Device:C_Small", "value": "1uF", "at": [-16, 2], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
+        {"ref": "U2", "lib": "Regulator_Linear:TPS7A0530PDBV", "value": "TPS7A0230PDBVR", "at": [0, 0], "fp": "Package_TO_SOT_SMD:SOT-23-5", "mpn": "TPS7A0230PDBVR", "fields": {"LCSC": "C3747031"}},
+        {"ref": "C6", "lib": "Device:C_Small", "value": "2.2uF", "at": [16, 2], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A225MQ5NSNC", "fields": {"LCSC": "C12530"}},
+        {"ref": "TP3", "lib": "Connector:TestPoint", "value": "3V0", "at": [24, -4], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "Q2", "lib": "Transistor_FET:AO3401A", "value": "AO3401A", "at": [4, 22], "rot": 270, "text": "below", "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "AO3401A", "fields": {"LCSC": "C15127"}},
+        {"ref": "R7", "lib": "Device:R_Small_US", "value": "100k", "at": [-4, 16], "text": "right", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "Q3", "lib": "Transistor_FET:2N7002", "value": "2N7002", "at": [-14, 30], "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "2N7002", "fields": {"LCSC": "C8545"}},
+        {"ref": "R8", "lib": "Device:R_Small_US", "value": "100k", "at": [-22, 34], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "R9", "lib": "Device:R_Small_US", "value": "100k", "at": [16, 26], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "R10", "lib": "Device:R_Small_US", "value": "100k", "at": [16, 34], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "C7", "lib": "Device:C_Small", "value": "100nF", "at": [24, 34], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}}
+      ],
+      "wires": [
+        ["C5.1", [-16, -2], "U2.1"],
+        [[-10, -2], [-10, 0], "U2.3"],
+        ["U2.5", [16, -2], "C6.1"],
+        [[16, -2], [24, -2], "TP3.1"],
+        ["Q2.1", [-4, 18], "R7.2"],
+        [[-4, 18], [-12, 18], "Q3.3"],
+        ["Q3.1", [-22, 30], "R8.1"],
+        ["Q2.3", [16, 24], "R9.1"],
+        ["R9.2", "R10.1"],
+        [[16, 30], [24, 30], "C7.1"]
+      ],
+      "power": [
+        {"at": [-16, -2], "net": "BAT_SYS"},
+        {"at": [16, -2], "net": "+3V0"},
+        {"pin": "C5.2", "net": "GND"},
+        {"pin": "U2.2", "net": "GND"},
+        {"pin": "C6.2", "net": "GND"},
+        {"pin": "Q2.2", "net": "BAT_SYS", "stub": 2, "drop": 2},
+        {"pin": "R7.1", "net": "BAT_SYS"},
+        {"pin": "Q3.2", "net": "GND"},
+        {"pin": "R8.2", "net": "GND"},
+        {"pin": "R10.2", "net": "GND"},
+        {"pin": "C7.2", "net": "GND"}
+      ],
+      "labels": [
+        {"at": [-22, 30], "net": "VBAT_ADC_EN", "dir": "left"},
+        {"at": [24, 30], "net": "VBAT_ADC", "dir": "right"}
+      ],
+      "nc": [],
+      "flags": []
+    },
+    {
+      "title": "3. nRF52840 BLE MCU, 32.768kHz XTAL & SWD",
+      "color": "blue",
+      "parts": [
+        {"ref": "U1", "lib": "co_monitor:E73-2G4M08S1C", "value": "E73-2G4M08S1C", "at": [0, 0], "fp": "co_monitor:E73-2G4M08S1C", "mpn": "E73-2G4M08S1C", "fields": {"LCSC": "C356849"}},
+        {"ref": "C8", "lib": "Device:C_Small", "value": "10uF", "at": [-24, -32], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A106KP8NNNC", "fields": {"LCSC": "C19702"}},
+        {"ref": "C9", "lib": "Device:C_Small", "value": "100nF", "at": [-16, -32], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "Y1", "lib": "Device:Crystal_Small", "value": "32.768kHz", "at": [-36, -18], "fp": "Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm", "mpn": "Q13FC13500004", "fields": {"LCSC": "C32346"}},
+        {"ref": "C1", "lib": "Device:C_Small", "value": "18pF", "at": [-40, -12], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C180JB5NNNC", "fields": {"LCSC": "C1552"}},
+        {"ref": "C2", "lib": "Device:C_Small", "value": "18pF", "at": [-32, -12], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C180JB5NNNC", "fields": {"LCSC": "C1552"}},
+        {"ref": "R11", "lib": "Device:R_Small_US", "value": "10k", "at": [-44, 0], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1002TCE", "fields": {"LCSC": "C25744"}},
+        {"ref": "C22", "lib": "Device:C_Small", "value": "100nF", "at": [-44, 6], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "J3", "lib": "Connector_Generic:Conn_01x05", "value": "SWD_5P", "at": [-26, 20], "text": "right", "fp": "Connector_PinHeader_1.27mm:PinHeader_1x05_P1.27mm_Vertical", "mpn": "SWD_PAD_5P"},
+        {"ref": "TP6", "lib": "Connector:TestPoint", "value": "SWDIO", "at": [-38, 16], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "TP7", "lib": "Connector:TestPoint", "value": "SWCLK", "at": [-38, 22], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "TP8", "lib": "Connector:TestPoint", "value": "RESET", "at": [-38, 28], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "TP9", "lib": "Connector:TestPoint", "value": "GND", "at": [-14, 28], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"}
+      ],
+      "wires": [
+        ["C8.1", "C9.1"],
+        ["C9.1", [-4, -34], "U1.19"],
+        [[-4, -34], [0, -34], "U1.23"],
+        ["C8.2", "C9.2"],
+        ["U1.5", [-4, 26], [4, 26], "U1.24"],
+        ["U1.21", [0, 26]],
+        [[-4, 26], [-14, 26], "TP9.1"],
+        ["Y1.1", [-40, -18], "C1.1"],
+        ["Y1.2", [-32, -18], [-32, -16], "C2.1"],
+        ["C1.2", "C2.2"],
+        [[-40, -18], [-40, -22], [-18, -22], [-18, -18], "U1.11"],
+        [[-32, -16], "U1.13"],
+        ["R11.2", [-44, 3], "C22.1"],
+        ["J3.2", [-34, 18], [-34, 16], [-38, 16], "TP6.1"],
+        ["J3.3", [-36, 20], [-36, 22], [-38, 22], "TP7.1"],
+        ["J3.4", [-34, 22], [-34, 28], [-38, 28], "TP8.1"]
+      ],
+      "power": [
+        {"pin": "C8.1", "net": "+3V0"},
+        {"pin": "C8.2", "net": "GND"},
+        {"at": [0, 26], "net": "GND"},
+        {"at": [-36, -10], "net": "GND"},
+        {"pin": "R11.1", "net": "+3V0"},
+        {"pin": "C22.2", "net": "GND"},
+        {"pin": "J3.1", "net": "+3V0", "stub": 2, "drop": 2},
+        {"pin": "J3.5", "net": "GND", "stub": 2, "drop": 2}
+      ],
+      "labels": [
+        {"pin": "U1.26", "net": "MCU_RESET", "stub": 3},
+        {"at": [-44, 3], "net": "MCU_RESET", "dir": "right"},
+        {"pin": "U1.37", "net": "SWDIO", "stub": 3},
+        {"pin": "U1.39", "net": "SWCLK", "stub": 3},
+        {"at": [-38, 16], "net": "SWDIO", "dir": "left"},
+        {"at": [-38, 22], "net": "SWCLK", "dir": "left"},
+        {"at": [-38, 28], "net": "MCU_RESET", "dir": "left"},
+        {"pin": "U1.7", "net": "CO_VOUT", "stub": 3},
+        {"pin": "U1.3", "net": "AFE_VDD", "stub": 3},
+        {"pin": "U1.18", "net": "VBAT_ADC", "stub": 3},
+        {"pin": "U1.14", "net": "I2C0_SCL", "stub": 3},
+        {"pin": "U1.22", "net": "I2C1_SDA", "stub": 3},
+        {"pin": "U1.16", "net": "I2C1_SCL", "stub": 3},
+        {"pin": "U1.20", "net": "OLED_PWR_EN_N", "stub": 3},
+        {"pin": "U1.33", "net": "VBAT_ADC_EN", "stub": 3},
+        {"pin": "U1.28", "net": "VBUS_DET_N", "stub": 3},
+        {"pin": "U1.30", "net": "CHG_STAT_N", "stub": 3},
+        {"pin": "U1.32", "net": "CHG_STDBY_N", "stub": 3},
+        {"pin": "U1.34", "net": "BUZ_EN1", "stub": 3},
+        {"pin": "U1.35", "net": "BUZ_EN2", "stub": 3},
+        {"pin": "U1.12", "net": "I2C0_SDA", "stub": 3},
+        {"pin": "U1.36", "net": "BUZ_PWM", "stub": 3},
+        {"pin": "U1.38", "net": "BTN_WAKE_N", "stub": 3},
+        {"pin": "U1.40", "net": "LED_R_N", "stub": 3},
+        {"pin": "U1.42", "net": "LED_G_N", "stub": 3},
+        {"pin": "U1.17", "net": "LED_B_N", "stub": 3}
+      ],
+      "nc": ["U1.25", "U1.15", "U1.4", "U1.8", "U1.10", "U1.9", "U1.27", "U1.29", "U1.31", "U1.2", "U1.1", "U1.6", "U1.41", "U1.43"],
+      "flags": []
+    },
+    {
+      "title": "4. CO Sensor (ME2-CO-Phi14x5) & LMP91000 AFE",
+      "color": "green",
+      "parts": [
+        {"ref": "U3", "lib": "co_monitor:LMP91000SDX", "value": "LMP91000SDX", "at": [0, 0], "fp": "Package_DFN_QFN:OnSemi_DFN-14-1EP_4x4mm_P0.5mm_EP2.7x3.4mm", "mpn": "LMP91000SDX/NOPB", "fields": {"LCSC": "C2651584"}},
+        {"ref": "J4", "lib": "Connector_Generic:Conn_01x02", "value": "ME2-CO", "at": [-34, -4], "text": "right", "fp": "Connector_PinSocket_2.54mm:PinSocket_1x02_P2.54mm_Vertical", "mpn": "ME2-CO-Phi14x5"},
+        {"ref": "J5", "lib": "Connector_Generic:Conn_01x02", "value": "JMP_CO", "at": [-32, -12], "text": "right", "fp": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "mpn": "PH_1x02_2.54"},
+        {"ref": "R13", "lib": "Device:R_Small_US", "value": "0R", "at": [-18, -6], "rot": 90, "text": "below", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF0000TCE", "fields": {"LCSC": "C17168"}},
+        {"ref": "C12", "lib": "Device:C_Small", "value": "10nF C0G", "at": [-18, 12], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05C103JB5NNNC", "fields": {"LCSC": "C15195"}},
+        {"ref": "R14", "lib": "Device:R_Small_US", "value": "DNP", "at": [-28, 12], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "DNP"},
+        {"ref": "R12", "lib": "Device:R_Small_US", "value": "100R", "at": [-26, -20], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1000TCE", "fields": {"LCSC": "C25076"}},
+        {"ref": "C10", "lib": "Device:C_Small", "value": "1uF", "at": [-18, -18], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
+        {"ref": "C11", "lib": "Device:C_Small", "value": "100nF", "at": [-10, -18], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "TP4", "lib": "Connector:TestPoint", "value": "AFE_VDD", "at": [8, -22], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "TP5", "lib": "Connector:TestPoint", "value": "VOUT", "at": [14, -10], "fp": "TestPoint:TestPoint_Pad_D1.0mm", "mpn": "TP_1.0MM"},
+        {"ref": "R15", "lib": "Device:R_Small_US", "value": "1k", "at": [22, -6], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1001TCE", "fields": {"LCSC": "C11702"}},
+        {"ref": "C13", "lib": "Device:C_Small", "value": "100nF", "at": [28, -2], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}}
+      ],
+      "wires": [
+        ["J4.1", [-40, -4], [-40, -8], [-22, -8], [-22, -6], "R13.1"],
+        ["J5.1", [-38, -12], [-38, -8]],
+        ["R13.2", "U3.12"],
+        ["J4.2", [-40, -2], [-40, 2], [-14, 2], "U3.14"],
+        ["J5.2", [-36, -10], [-42, -10], [-42, 2], [-40, 2]],
+        [[-14, 2], [-14, -2], "U3.13"],
+        ["U3.10", [-18, 6], "C12.1"],
+        [[-18, 6], [-28, 6], "R14.1"],
+        ["U3.9", [-14, 8], [-14, 16], [-18, 16], "C12.2"],
+        [[-18, 16], [-28, 16], "R14.2"],
+        ["R12.2", [-18, -20], "C10.1"],
+        ["C10.1", "C11.1"],
+        ["C11.1", [-2, -20], "U3.6"],
+        [[-2, -20], [2, -20], "U3.11"],
+        [[2, -20], [8, -20], "TP4.1"],
+        ["C10.2", "C11.2"],
+        ["U3.1", [-4, 14], [4, 14], "U3.15"],
+        ["U3.7", [0, 14]],
+        ["U3.8", [14, -6], "R15.1"],
+        [[14, -6], "TP5.1"],
+        ["R15.2", [28, -6], "C13.1"]
+      ],
+      "power": [
+        {"pin": "R12.1", "net": "+3V0", "stub": 2, "drop": 2},
+        {"pin": "C10.2", "net": "GND"},
+        {"at": [0, 14], "net": "GND"},
+        {"pin": "U3.2", "net": "GND", "stub": 2, "drop": 2},
+        {"pin": "C13.2", "net": "GND"}
+      ],
+      "labels": [
+        {"at": [8, -20], "net": "AFE_VDD", "dir": "right"},
+        {"at": [28, -6], "net": "CO_VOUT", "dir": "right"},
+        {"pin": "U3.3", "net": "I2C0_SCL", "stub": 3},
+        {"pin": "U3.4", "net": "I2C0_SDA", "stub": 3},
+        {"at": [-22, -8], "net": "CO_WE_SENS", "dir": "right"},
+        {"at": [-34, 2], "net": "CO_CE_RE", "dir": "bottom"},
+        {"at": [18, -6], "net": "CO_AFE_VOUT", "dir": "top"}
+      ],
+      "nc": ["U3.5"],
+      "flags": [[-6, -20]]
+    },
+    {
+      "title": "5. SHT40 Temp/Humidity & I2C0 Pull-ups",
+      "color": "teal",
+      "parts": [
+        {"ref": "U6", "lib": "Sensor_Humidity:SHT4x", "value": "SHT40-AD1B-R2", "at": [0, 0], "fp": "Sensor_Humidity:Sensirion_DFN-4_1.5x1.5mm_P0.8mm_SHT4x_NoCentralPad", "mpn": "SHT40-AD1B-R2", "fields": {"LCSC": "C2909890"}},
+        {"ref": "C19", "lib": "Device:C_Small", "value": "100nF", "at": [12, 0], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "R20", "lib": "Device:R_Small_US", "value": "4.7k", "at": [-12, -6], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4701TCE", "fields": {"LCSC": "C25900"}},
+        {"ref": "R21", "lib": "Device:R_Small_US", "value": "4.7k", "at": [-28, 0], "text": "right", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4701TCE", "fields": {"LCSC": "C25900"}}
+      ],
+      "wires": [
+        ["U6.3", [2, -8], [12, -8], "C19.1"],
+        ["U6.2", [-12, -2], "R20.2"],
+        ["U6.1", [-28, 2], "R21.2"]
+      ],
+      "power": [
+        {"at": [12, -8], "net": "+3V0"},
+        {"pin": "U6.4", "net": "GND"},
+        {"pin": "C19.2", "net": "GND"},
+        {"pin": "R20.1", "net": "+3V0"},
+        {"pin": "R21.1", "net": "+3V0"}
+      ],
+      "labels": [
+        {"at": [-12, -2], "net": "I2C0_SCL", "dir": "left"},
+        {"at": [-28, 2], "net": "I2C0_SDA", "dir": "left"}
+      ],
+      "nc": [],
+      "flags": []
+    },
+    {
+      "title": "6. 0.49in OLED (3.0V) & Isolated Power/I2C1",
+      "color": "purple",
+      "parts": [
+        {"ref": "Q4", "lib": "Transistor_FET:AO3401A", "value": "AO3401A", "at": [-16, 2], "rot": 270, "text": "below", "fp": "Package_TO_SOT_SMD:SOT-23", "mpn": "AO3401A", "fields": {"LCSC": "C15127"}},
+        {"ref": "R22", "lib": "Device:R_Small_US", "value": "100k", "at": [-16, -8], "text": "right", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "C20", "lib": "Device:C_Small", "value": "1uF", "at": [-4, 6], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
+        {"ref": "C21", "lib": "Device:C_Small", "value": "100nF", "at": [4, 6], "text": "left", "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "R24", "lib": "Device:R_Small_US", "value": "4.7k", "at": [10, 8], "text": "right", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4701TCE", "fields": {"LCSC": "C25900"}},
+        {"ref": "R23", "lib": "Device:R_Small_US", "value": "4.7k", "at": [22, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4701TCE", "fields": {"LCSC": "C25900"}},
+        {"ref": "J6", "lib": "Connector_Generic:Conn_01x04", "value": "OLED_0.49_3V0", "at": [32, 12], "text": "below", "fp": "Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical", "mpn": "OLED_0.49_I2C"}
+      ],
+      "wires": [
+        ["Q4.1", [-16, -4], "R22.2"],
+        ["Q4.3", [-10, 4], [-4, 4], "C20.1"],
+        ["C20.1", "C21.1"],
+        ["C20.2", "C21.2"],
+        ["C21.1", [10, 4], "R24.1"],
+        [[10, 4], [22, 4], "R23.1"],
+        [[22, 4], [26, 4], [26, 12], "J6.2"],
+        ["J6.1", [28, 10], [28, 6], [38, 6], [38, 10]],
+        ["R23.2", [22, 14], "J6.3"],
+        ["R24.2", [10, 16], "J6.4"]
+      ],
+      "power": [
+        {"pin": "Q4.2", "net": "+3V0", "stub": 2, "drop": 2},
+        {"pin": "R22.1", "net": "+3V0"},
+        {"at": [4, 4], "net": "VDD_OLED"},
+        {"pin": "C20.2", "net": "GND"},
+        {"at": [38, 10], "net": "GND"}
+      ],
+      "labels": [
+        {"at": [-16, -4], "net": "OLED_PWR_EN_N", "dir": "left"},
+        {"at": [22, 14], "net": "I2C1_SCL", "dir": "left"},
+        {"at": [10, 16], "net": "I2C1_SDA", "dir": "left"}
+      ],
+      "nc": [],
+      "flags": [[-10, 4]]
+    },
+    {
+      "title": "7. Piezo Alarm Driver (VBAT Direct, PAM8904E)",
+      "color": "magenta",
+      "parts": [
+        {"ref": "U5", "lib": "co_monitor:PAM8904EGPR", "value": "PAM8904EGPR", "at": [0, 0], "fp": "Package_DFN_QFN:UQFN-12-1EP_2x2mm_P0.4mm_EP1.1x1.1mm", "mpn": "PAM8904EGPR", "fields": {"LCSC": "C510550"}},
+        {"ref": "C14", "lib": "Device:C_Small", "value": "10uF", "at": [-18, -12], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10A106KP8NNNC", "fields": {"LCSC": "C19702"}},
+        {"ref": "C15", "lib": "Device:C_Small", "value": "100nF", "at": [-10, -12], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "C16", "lib": "Device:C_Small", "value": "1uF 25V", "at": [10, -12], "fp": "Capacitor_SMD:C_0603_1608Metric", "mpn": "CL10B105KA8NNNC", "fields": {"LCSC": "C28323"}},
+        {"ref": "C17", "lib": "Device:C_Small", "value": "1uF 16V", "at": [20, -6], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
+        {"ref": "C18", "lib": "Device:C_Small", "value": "1uF 16V", "at": [28, 0], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05A105KA5NQNC", "fields": {"LCSC": "C52923"}},
+        {"ref": "R16", "lib": "Device:R_Small_US", "value": "100k", "at": [-36, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "R17", "lib": "Device:R_Small_US", "value": "100k", "at": [-24, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "R18", "lib": "Device:R_Small_US", "value": "100k", "at": [-14, 8], "text": "left", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "R19", "lib": "Device:R_Small_US", "value": "0R", "at": [18, 4], "rot": 90, "text": "below", "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF0000TCE", "fields": {"LCSC": "C17168"}},
+        {"ref": "BZ1", "lib": "Device:Buzzer", "value": "PKLCS1212E4001", "at": [34, 6], "fp": "Buzzer_Beeper:Buzzer_TDK_PS1240P02BT_D12.2mm_H6.5mm", "mpn": "PKLCS1212E4001-R1", "fields": {"LCSC": "C113159"}}
+      ],
+      "wires": [
+        ["C14.1", "C15.1"],
+        ["C15.1", [-2, -14], "U5.12"],
+        ["C14.2", "C15.2"],
+        ["U5.10", [2, -14], [10, -14], "C16.1"],
+        ["U5.5", [-2, 12], [2, 12], "U5.13"],
+        ["U5.9", [16, -6], [16, -8], "C17.1"],
+        ["U5.4", "C17.2"],
+        ["U5.11", [24, 0], [24, -2], "C18.1"],
+        ["U5.8", "C18.2"],
+        ["U5.1", [-36, -4], "R16.1"],
+        ["U5.2", [-24, 0], "R17.1"],
+        ["U5.3", [-14, 4], "R18.1"],
+        ["U5.7", "R19.1"],
+        ["R19.2", [32, 4], "BZ1.1"],
+        ["U5.6", [14, 6], [14, 8], [32, 8], "BZ1.2"]
+      ],
+      "power": [
+        {"pin": "C14.1", "net": "BAT_SYS"},
+        {"pin": "C14.2", "net": "GND"},
+        {"pin": "C16.2", "net": "GND"},
+        {"at": [0, 12], "net": "GND"},
+        {"pin": "R16.2", "net": "GND"},
+        {"pin": "R17.2", "net": "GND"},
+        {"pin": "R18.2", "net": "GND"}
+      ],
+      "labels": [
+        {"at": [-36, -4], "net": "BUZ_EN1", "dir": "left"},
+        {"at": [-24, 0], "net": "BUZ_EN2", "dir": "left"},
+        {"at": [-14, 4], "net": "BUZ_PWM", "dir": "left"}
+      ],
+      "nc": [],
+      "flags": []
+    },
+    {
+      "title": "8. Side Tactile Button & RGB Status LED",
+      "color": "brown",
+      "parts": [
+        {"ref": "SW1", "lib": "Switch:SW_Push", "value": "TS24CA_Side", "at": [-18, 4], "fp": "Button_Switch_SMD:SW_SPST_CK_RS282G05A3", "mpn": "TS24CA-CB0.6-160gf", "fields": {"LCSC": "C56650233"}},
+        {"ref": "R25", "lib": "Device:R_Small_US", "value": "100k", "at": [-26, -2], "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF1003TCE", "fields": {"LCSC": "C25741"}},
+        {"ref": "C23", "lib": "Device:C_Small", "value": "100nF", "at": [-26, 8], "fp": "Capacitor_SMD:C_0402_1005Metric", "mpn": "CL05B104KO5NNNC", "fields": {"LCSC": "C1525"}},
+        {"ref": "R26", "lib": "Device:R_Small_US", "value": "470R", "at": [6, -4], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF4700TCE", "fields": {"LCSC": "C25117"}},
+        {"ref": "R27", "lib": "Device:R_Small_US", "value": "220R", "at": [-2, 0], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF2200TCE", "fields": {"LCSC": "C25091"}},
+        {"ref": "R28", "lib": "Device:R_Small_US", "value": "220R", "at": [6, 4], "rot": 90, "fp": "Resistor_SMD:R_0402_1005Metric", "mpn": "0402WGF2200TCE", "fields": {"LCSC": "C25091"}},
+        {"ref": "D2", "lib": "Device:LED_RABG", "value": "XL-1615RGBC-RF", "at": [18, 0], "fp": "co_monitor:XL-1615RGBC-RF", "mpn": "XL-1615RGBC-RF", "fields": {"LCSC": "C965840"}}
+      ],
+      "wires": [
+        ["SW1.1", [-26, 4], "R25.2"],
+        [[-26, 4], "C23.1"],
+        ["R26.2", "D2.1"],
+        ["R27.2", "D2.4"],
+        ["R28.2", "D2.3"]
+      ],
+      "power": [
+        {"pin": "R25.1", "net": "+3V0"},
+        {"pin": "C23.2", "net": "GND"},
+        {"pin": "SW1.2", "net": "GND", "stub": 2, "drop": 2},
+        {"pin": "D2.2", "net": "+3V0", "stub": 2, "drop": 2}
+      ],
+      "labels": [
+        {"at": [-26, 4], "net": "BTN_WAKE_N", "dir": "left"},
+        {"pin": "R26.1", "net": "LED_R_N", "stub": 2},
+        {"pin": "R27.1", "net": "LED_G_N", "stub": 2},
+        {"pin": "R28.1", "net": "LED_B_N", "stub": 2}
+      ],
+      "nc": [],
+      "flags": []
+    }
+  ],
+  "netclasses": [
+    {"name": "Power VBUS/BAT", "color": "orange", "nets": ["VBUS", "BAT_RAW", "BAT_SYS"]},
+    {"name": "Power 3V0/OLED", "color": "red", "nets": ["+3V0", "VDD_OLED"]},
+    {"name": "AFE Analog", "color": "green", "nets": ["AFE_VDD", "CO_*"]},
+    {"name": "I2C0 Sensors", "color": "teal", "nets": ["I2C0_*"]},
+    {"name": "I2C1 OLED", "color": "purple", "nets": ["I2C1_*"]},
+    {"name": "Piezo Alarm", "color": "magenta", "nets": ["BUZ_*"]},
+    {"name": "SWD Debug", "color": "blue", "nets": ["SWD*", "MCU_RESET"]}
+  ],
+  "notes": [
+    "1. Normal 3.0V mode: E73-2G4M08S1C VDD(19)&VDDH(23)=+3V0, DCCH(25)=NC, 32.768kHz XTAL on XL1/XL2.",
+    "2. Reverse protection: TP4057 BAT->BAT_RAW (MLCC only); Q1 P-MOS (D=BAT_RAW, S=BAT_SYS, G=GND). Charge >0C only.",
+    "3. LMP91000: internal 350k RTIA, BIAS=0%, MODECN=0x03, INT_Z=50%, RE=CE, R14=DNP. AIN1 monitors AFE_VDD.",
+    "4. ME2-CO-Phi14x5: socket mount (NO REFLOW); J5 storage short jumper. No test pad on WE high-Z node.",
+    "5. OLED: 0.49in 3.0V module, isolated I2C1 pull-ups on VDD_OLED after high-side P-MOS Q4 (0uA off).",
+    "6. PAM8904E (47nF load) on BAT_SYS; FW uses 2x mode when VBAT>3.5V, 3x mode at low battery."
+  ]
+}

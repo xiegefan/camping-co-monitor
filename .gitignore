@@ -4,6 +4,8 @@ _autosave-*
 \#auto_saved_files\#
 *.lck
 ~*.lck
+.~*.lock
+*.lock
 *-bak
 *.bak
 fp-info-cache

@@ -1,0 +1,22 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "143b9dcc-a466-48fe-b545-9a92ef02bce7")
+	(paper "A3")
+	(title_block
+		(title "Portable Camping CO Monitor & Alarm")
+		(date "2026-12-14")
+		(rev "A")
+		(company "DIY Hardware")
+		(comment 1 "Ultra-low-power BLE CO Monitor (nRF52840 + LMP91000 + ME2-CO-Phi14x5 + SHT40 + 0.49in OLED)")
+		(comment 2 "3.0V regulated domain (TPS7A0230, Iq=25nA), VBAT-direct piezo alarm (PAM8904E + Murata 12mm)")
+	)
+	(lib_symbols)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

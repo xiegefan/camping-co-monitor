@@ -23,4 +23,9 @@
 	(pad "11" smd oval (at 0.0 -0.925) (size 0.2 0.45) (layers "F.Cu" "F.Mask" "F.Paste"))
 	(pad "12" smd oval (at -0.4 -0.925) (size 0.2 0.45) (layers "F.Cu" "F.Mask" "F.Paste"))
 	(pad "13" smd rect (at 0.0 0.0) (size 0.9 0.9) (layers "F.Cu" "F.Mask" "F.Paste"))
+	(model "${KIPRJMOD}/3dmodels/PAM8904EGPR.step"
+		(offset (xyz 0 0 0))
+		(scale (xyz 1 1 1))
+		(rotate (xyz 0 0 0))
+	)
 )

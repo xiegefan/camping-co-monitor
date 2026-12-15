@@ -6,11 +6,11 @@
 	(paper "A3")
 	(title_block
 		(title "Portable Camping CO Monitor & Alarm")
-		(date "2026-12-14")
-		(rev "A")
+		(date "2026-12-15")
+		(rev "B")
 		(company "DIY Hardware")
-		(comment 1 "Ultra-low-power BLE CO Monitor (nRF52840 + LMP91000 + ME2-CO-Phi14x5 + SHT40 + 0.49in OLED)")
-		(comment 2 "3.0V regulated domain (TPS7A0230, Iq=25nA), VBAT-direct piezo alarm (PAM8904E + Murata 12mm)")
+		(comment 1 "Ultra-low-power BLE CO Monitor Rev.B (nRF52840 + LMP91000 + ME2-CO-Phi14x5 + SHT40 + 0.96in OLED)")
+		(comment 2 "3.0V regulated domain (TPS7A0230, Iq=25nA), VBAT-direct B.Cu piezo alarm (PAM8904E + Murata 12mm), 302030 LiPo")
 	)
 	(lib_symbols
 		(symbol "Connector:USB_C_Receptacle_PowerOnly_6P"
@@ -4621,7 +4621,7 @@
 				)
 				(embedded_fonts no)
 			)
-		(symbol "Device:LED_RABG"
+		(symbol "co_monitor:XL-1615RGBC-RF"
 				(pin_names
 					(offset 0)
 					(hide yes)
@@ -4641,7 +4641,7 @@
 						)
 					)
 				)
-				(property "Value" "LED_RABG"
+				(property "Value" "XL-1615RGBC-RF"
 					(at 0 -8.89 0)
 					(show_name no)
 					(do_not_autoplace no)
@@ -4673,7 +4673,7 @@
 						)
 					)
 				)
-				(property "Description" "RGB LED, red/anode/blue/green"
+				(property "Description" "XINGLIGHT XL-1615RGBC-RF Common-Anode RGB LED (1:R-, 2:COM+, 3:G-, 4:B-)"
 					(at 0 0 0)
 					(show_name no)
 					(do_not_autoplace no)
@@ -4706,7 +4706,7 @@
 						)
 					)
 				)
-				(symbol "LED_RABG_0_0"
+				(symbol "XL-1615RGBC-RF_0_0"
 					(text "R"
 						(at -1.905 3.81 0)
 						(effects
@@ -4732,7 +4732,7 @@
 						)
 					)
 				)
-				(symbol "LED_RABG_0_1"
+				(symbol "XL-1615RGBC-RF_0_1"
 					(polyline
 						(pts
 							(xy -1.27 6.35) (xy -1.27 3.81)
@@ -5064,7 +5064,7 @@
 						)
 					)
 				)
-				(symbol "LED_RABG_1_1"
+				(symbol "XL-1615RGBC-RF_1_1"
 					(pin passive line
 						(at -5.08 5.08 0)
 						(length 2.54)
@@ -5111,7 +5111,7 @@
 								)
 							)
 						)
-						(number "3"
+						(number "4"
 							(effects
 								(font
 									(size 1.27 1.27)
@@ -5129,7 +5129,7 @@
 								)
 							)
 						)
-						(number "4"
+						(number "3"
 							(effects
 								(font
 									(size 1.27 1.27)
@@ -5155,7 +5155,7 @@
 		(uuid "041c85fc-14c7-46e3-ba56-f3751b984a88")
 		(property "Reference" "J1" (at 30.4800 35.5600 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "TYPE-C 6P" (at 30.4800 38.1000 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x-0190_6P_TopMnt_Horizontal" (at 25.4000 38.1000 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "co_monitor:SHOUHAN_TYPE-C-6P_C456012" (at 25.4000 38.1000 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 25.4000 38.1000 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "TYPE-C 6P" (at 25.4000 38.1000 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "LCSC" "C456012" (at 25.4000 38.1000 0) (effects (font (size 1.27 1.27)) (hide yes)))
@@ -5245,11 +5245,11 @@
 		(exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
 		(uuid "8df881d9-67dc-4a05-9bb5-36cea834e955")
 		(property "Reference" "R3" (at 128.2700 52.0700 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "4.7k" (at 128.2700 54.6100 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "15k" (at 128.2700 54.6100 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 124.4600 53.3400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 124.4600 53.3400 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "0402WGF4701TCE" (at 124.4600 53.3400 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C25900" (at 124.4600 53.3400 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0402WGF1502TCE" (at 124.4600 53.3400 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C25756" (at 124.4600 53.3400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "1c0ef72a-b60f-4514-9d25-0259b19bbc35"))
 		(pin "2" (uuid "990c7dc7-5ed1-4d9a-889f-7629bfe2b620"))
 		(instances (project "co_monitor" (path "/143b9dcc-a466-48fe-b545-9a92ef02bce7" (reference "R3") (unit 1))))
@@ -5271,11 +5271,11 @@
 		(exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
 		(uuid "25fad4ef-ae95-485b-9ff6-f13e2c497269")
 		(property "Reference" "J2" (at 153.6700 57.1500 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "JST-PH 2P" (at 153.6700 59.6900 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Connector_JST:JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "MX1.25-2P" (at 153.6700 59.6900 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "co_monitor:HC-1.25-2PWT" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "2.0-2P WT" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C668620" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "HC-1.25-2PWT" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C2845379" (at 149.8600 58.4200 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "33c0a438-bf58-418c-a0ce-a05f9979a8d0"))
 		(pin "2" (uuid "d2e0e715-921d-4cbf-b120-7d730f526d2c"))
 		(instances (project "co_monitor" (path "/143b9dcc-a466-48fe-b545-9a92ef02bce7" (reference "J2") (unit 1))))
@@ -6768,7 +6768,7 @@
 		(uuid "c73e2d96-f155-48e5-864f-a4a6ee8e6c75")
 		(property "Reference" "U3" (at 228.6000 129.5400 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "LMP91000SDX" (at 228.6000 132.0800 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_DFN_QFN:OnSemi_DFN-14-1EP_4x4mm_P0.5mm_EP2.7x3.4mm" (at 223.5200 132.0800 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "co_monitor:LMP91000_NHL0014B" (at 223.5200 132.0800 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 223.5200 132.0800 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "LMP91000SDX/NOPB" (at 223.5200 132.0800 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "LCSC" "C2651584" (at 223.5200 132.0800 0) (effects (font (size 1.27 1.27)) (hide yes)))
@@ -7477,10 +7477,10 @@
 		(exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
 		(uuid "f20f9091-a7ac-437c-8462-3b2f6086d957")
 		(property "Reference" "J6" (at 375.9200 146.0500 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "OLED_0.49_3V0" (at 375.9200 148.5900 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "OLED_0.96_YouXin" (at 375.9200 148.5900 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "co_monitor:OLED_0.96_YouXin_4P" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "OLED_0.49_I2C" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "OLED_0.96_I2C_4P" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "9806e09f-1d36-4745-81a3-31481b735d96"))
 		(pin "2" (uuid "a59a1723-31e4-443a-99e2-b3c24f09b988"))
 		(pin "3" (uuid "cc2bdc0f-0e79-49f4-8981-f751ffcd30e3"))
@@ -8093,7 +8093,7 @@
 		(pin "2" (uuid "9cfb80a8-7e1b-4a4a-86c6-303654dddc71"))
 		(instances (project "co_monitor" (path "/143b9dcc-a466-48fe-b545-9a92ef02bce7" (reference "R28") (unit 1))))
 	)
-	(symbol (lib_id "Device:LED_RABG") (at 378.4600 190.5000 0) (unit 1)
+	(symbol (lib_id "co_monitor:XL-1615RGBC-RF") (at 378.4600 190.5000 0) (unit 1)
 		(exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
 		(uuid "0d937dbd-b094-47ca-8f79-7ca35ab1c7bd")
 		(property "Reference" "D2" (at 382.2700 189.2300 0) (effects (font (size 1.27 1.27)) (justify left)))
@@ -8217,7 +8217,7 @@
 		(uuid "29622196-311c-4b3e-8418-b7e6fc70ddff")
 	)
 	(junction (at 322.5800 195.5800) (diameter 0) (color 0 0 0 0) (uuid "162ddb7a-25f9-48b4-af36-c9f095368d4a"))
-	(text "DESIGN NOTES:\n1. Normal 3.0V mode: E73-2G4M08S1C VDD(19)&VDDH(23)=+3V0, DCCH(25)=NC, 32.768kHz XTAL on XL1/XL2.\n2. Reverse protection: TP4057 BAT->BAT_RAW (MLCC only); Q1 P-MOS (D=BAT_RAW, S=BAT_SYS, G=GND). Charge >0C only.\n3. LMP91000: internal 350k RTIA, BIAS=0%, MODECN=0x03, INT_Z=50%, RE=CE, R14=DNP. AIN1 monitors AFE_VDD.\n4. ME2-CO-Phi14x5: socket mount (NO REFLOW, verify pitch/drill vs physical sensor before fab); J5 storage jumper; no TP on WE.\n5. OLED J6: 0.49in 3.0V low-profile conn (verify pinout 1:GND/2:VCC/3:SCL/4:SDA & 3.0V compat), isolated I2C1 on VDD_OLED (0uA off).\n6. PAM8904E (47nF load) on BAT_SYS; FW uses 2x mode when VBAT>3.5V, 3x mode at low battery." (exclude_from_sim no) (at 139.7000 220.9800 0)
+	(text "DESIGN NOTES:\n1. Normal 3.0V mode: E73-2G4M08S1C VDD(19)&VDDH(23)=+3V0, DCCH(25)=NC, 32.768kHz XTAL on XL1/XL2.\n2. Reverse protection: TP4057 BAT->BAT_RAW (MLCC only); Q1 P-MOS (D=BAT_RAW, S=BAT_SYS, G=GND). Charge >0C only.\n3. LMP91000: internal 350k RTIA, BIAS=0%, MODECN=0x03, INT_Z=50%, RE=CE, R14=DNP. AIN1 monitors AFE_VDD.\n4. ME2-CO-Phi14x5: official v1.4 2+1 tripod (W=-5.25, C=+7.25/+-3.775, hand-solder <=350C <=3s); J5 storage jumper; no TP on WE.\n5. OLED J6: YouXin 0.96in 128x64 I2C (25.2x26.0mm, 1:GND/2:VCC/3:SCL/4:SDA), elevated over U1 shield (clear of left 5mm BLE antenna); isolated I2C1 on VDD_OLED (0uA off).\n7. Rev.B: 302030 LiPo (R3=10k ~100mA), J2 MX1.25/bare-wire dual pads, BZ1 on B.Cu, U3 TI NHL0014B, D2 G/B fixed.\n6. PAM8904E (47nF load) on BAT_SYS; FW uses 2x mode when VBAT>3.5V, 3x mode at low battery." (exclude_from_sim no) (at 139.7000 220.9800 0)
 		(effects (font (size 1.27 1.27)) (justify left top))
 		(uuid "4ba4cf23-2ec3-4755-bf35-9eec99ab235d")
 	)

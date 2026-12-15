@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CO Monitor 交互式手焊装配导览图 (50×30mm)</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f1f5f9; --accent:#38bdf8; --warn:#f59e0b; --danger:#ef4444; --ok:#22c55e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; background:#0b1222; border-bottom:1px solid #334155; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { margin:0; font-size:18px; }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { background:#334155; color:var(--text); border:1px solid #475569; padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  button.active { background:var(--accent); color:#0f172a; font-weight:700; border-color:var(--accent); }
+  input[type=search] { background:#0f172a; color:var(--text); border:1px solid #475569; padding:7px 12px; border-radius:8px; width:210px; font-size:13px; }
+  main { display:grid; grid-template-columns:minmax(420px, 1.35fr) minmax(360px, 1fr); gap:16px; padding:16px; height:calc(100vh - 64px); }
+  @media (max-width: 980px) { main { grid-template-columns:1fr; height:auto; } }
+  .panel { background:var(--card); border:1px solid #334155; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .board-wrap { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; position:relative; background:#090f1d; }
+  svg { width:100%; max-width:860px; height:auto; border-radius:8px; user-select:none; }
+  .info-bar { padding:12px 16px; border-top:1px solid #334155; background:#162033; min-height:92px; }
+  .info-bar .title { font-size:15px; font-weight:700; color:var(--accent); margin-bottom:4px; }
+  .info-bar .meta { font-size:12.5px; color:#cbd5e1; line-height:1.55; }
+  .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; margin-left:6px; }
+  .b-high { background:#7f1d1d; color:#fecaca; }
+  .b-mid { background:#78350f; color:#fde68a; }
+  .b-low { background:#14532d; color:#bbf7d0; }
+  .b-dnp { background:#334155; color:#cbd5e1; }
+  .table-wrap { flex:1; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th { position:sticky; top:0; background:#0f172a; padding:9px 8px; text-align:left; border-bottom:1px solid #334155; color:var(--muted); z-index:2; }
+  td { padding:8px; border-bottom:1px solid #283548; vertical-align:middle; }
+  tr.item { cursor:pointer; }
+  tr.item:hover { background:#26354d; }
+  tr.item.selected { background:#1d4ed855; outline:1px solid var(--accent); }
+  tr.item.done td { opacity:0.45; text-decoration:line-through; }
+  .guide-box { padding:10px 14px; font-size:12px; color:#cbd5e1; background:#162033; border-bottom:1px solid #334155; line-height:1.6; }
+  .progress { font-size:12.5px; color:var(--ok); font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CO Monitor 手焊装配导览图 <span style="font-size:12px;color:#94a3b8;font-weight:400;">50×30mm 4层板 · 点击右侧物料高亮焊盘</span></h1>
+  </div>
+  <div class="controls">
+    <button id="btnF" class="active" onclick="setSide('F')">正面 Top (F.Cu)</button>
+    <button id="btnB" onclick="setSide('B')">背面 Bottom (B.Cu 镜像视角)</button>
+    <button id="btnMode" onclick="toggleGroup()">按同值合并: 开</button>
+    <input id="search" type="search" placeholder="搜索位号 / 阻容值 / 料号..." oninput="renderTable()" />
+    <span class="progress" id="prog"></span>
+  </div>
+</header>
+<main>
+  <section class="panel">
+    <div class="board-wrap">
+      <svg id="board" viewBox="-2 -2 54 34"></svg>
+    </div>
+    <div class="info-bar" id="infoBar">
+      <div class="title">点击板图上的任意元件，或点击右侧 BOM 列表进行定位</div>
+      <div class="meta">背面视角已按实物翻面镜像（与 <code>pcb_bottom.png</code> 方向完全一致）。建议顺序：① 背面中温锡膏回流（U5/U2/U4/Q1-3/Q5+阻容，J2暂不焊）→ ② 正面低温锡膏回流（U1/U3/U6/D1/D2/Y1/Q4+阻容，塑料件暂不焊）→ ③ 烙铁手焊 J1/J2/BZ1/SW1/J4/J5/J6。</div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="guide-box">
+      <b>提示：</b>勾选左侧复选框会自动保存到浏览器本地进度；点击任意行会自动切换到对应板面并闪烁高亮所有同值焊盘。
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th style="width:28px;">✓</th><th>位号</th><th>参数 / 名称</th><th>LCSC</th><th>面</th><th>难度</th></tr>
+        </thead>
+        <tbody id="bomBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+const PARTS = [{"ref": "BZ1", "val": "PKLCS1212E4001", "side": "F", "cx": 28.0, "cy": 23.4, "bbox": [21.75, 21.15, 34.25, 25.65], "rot": 0.0, "fp": "PKLCS1212E4001-R1", "lcsc": "C113159", "mpn": "PKLCS1212E4001-R1", "desc": "Murata 12x12mm 贴片蜂鸣器", "diff": "中（塑料怕热风）", "tip": "带+号端朝左！建议最后烙铁手焊两侧大焊盘", "dnp": false, "pads": [[22.5, 23.4, 1.5, 4.5, "1"], [33.5, 23.4, 1.5, 4.5, "2"]]}, {"ref": "D1", "val": "USBLC6-2SC6", "side": "F", "cx": 3.2, "cy": 22.8, "bbox": [1.4, 21.55, 5.0, 24.05], "rot": 0.0, "fp": "SOT-23-6", "lcsc": "C2827654", "mpn": "USBLC6-2SC6", "desc": "USBLC6-2SC6 USB 静电保护", "diff": "低", "tip": "SOT-23-6，注意1脚白点", "dnp": false, "pads": [[2.06, 21.85, 1.32, 0.6, "1"], [2.06, 22.8, 1.32, 0.6, "2"], [2.06, 23.75, 1.32, 0.6, "3"], [4.34, 23.75, 1.32, 0.6, "4"], [4.34, 22.8, 1.32, 0.6, "5"], [4.34, 21.85, 1.32, 0.6, "6"]]}, {"ref": "D2", "val": "XL-1615RGBC-RF", "side": "F", "cx": 24.0, "cy": 2.2, "bbox": [22.85, 1.46, 25.15, 2.95], "rot": 0.0, "fp": "XL-1615RGBC-RF", "lcsc": "C965840", "mpn": "XL-1615RGBC-RF", "desc": "XL-1615RGBC-RF 三色指示灯", "diff": "中（怕高温发黄）", "tip": "1.6x1.5mm，建议低温锡膏/加热台快焊，注意1脚标记", "dnp": false, "pads": [[24.75, 2.62, 0.8, 0.65, "1"], [24.75, 1.78, 0.8, 0.65, "2"], [23.25, 2.62, 0.8, 0.65, "3"], [23.25, 1.78, 0.8, 0.65, "4"]]}, {"ref": "J1", "val": "TYPE-C 6P", "side": "F", "cx": 10.8, "cy": 24.51, "bbox": [5.93, 22.95, 15.67, 28.45], "rot": 0.0, "fp": "USB_C_Receptacle_GCT_USB4125-xx-x-0190_6P_TopMnt_Horizontal", "lcsc": "C456012", "mpn": "TYPE-C 6P", "desc": "USB-C 6P 充电口", "diff": "中（塑料舌片怕热风）", "tip": "先焊牢4个外壳插脚，再细烙铁拖焊后面6脚", "dnp": false, "pads": [[10.3, 23.72, 0.7, 1.2, "A5"], [12.32, 23.72, 0.76, 1.2, "A9"], [13.55, 23.72, 0.8, 1.2, "A12"], [11.3, 23.72, 0.7, 1.2, "B5"], [9.28, 23.72, 0.76, 1.2, "B9"], [8.05, 23.72, 0.8, 1.2, "B12"], [6.48, 23.8, 1.1, 1.7, "SH"], [6.48, 27.6, 1.1, 1.7, "SH"], [15.12, 23.8, 1.1, 1.7, "SH"], [15.12, 27.6, 1.1, 1.7, "SH"]]}, {"ref": "J2", "val": "JST-PH 2P", "side": "B", "cx": 20.2, "cy": 24.77, "bbox": [16.1, 20.2, 24.3, 29.4], "rot": 0.0, "fp": "JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal", "lcsc": "C668620", "mpn": "2.0-2P WT", "desc": "JST-PH 2P 锂电池座", "diff": "低（塑料怕热风）", "tip": "开口朝板内，最后烙铁手焊；核对红+黑-", "dnp": false, "pads": [[19.2, 27.65, 1.0, 3.5, "1"], [21.2, 27.65, 1.0, 3.5, "2"], [16.85, 21.9, 1.5, 3.4, "MP"], [23.55, 21.9, 1.5, 3.4, "MP"]]}, {"ref": "J3", "val": "SWD_5P", "side": "B", "cx": 8.74, "cy": 2.2, "bbox": [5.7, 1.7, 11.78, 2.7], "rot": -90.0, "fp": "PinHeader_1x05_P1.27mm_Vertical", "lcsc": "", "mpn": "", "desc": "SWD 5P 烧录口 (1.27mm)", "diff": "选焊", "tip": "建议不焊直立排针以免顶电池，用1.27mm探针夹按压烧录", "dnp": false, "pads": [[6.2, 2.2, 1.0, 1.0, "1"], [7.47, 2.2, 1.0, 1.0, "2"], [8.74, 2.2, 1.0, 1.0, "3"], [10.01, 2.2, 1.0, 1.0, "4"], [11.28, 2.2, 1.0, 1.0, "5"]]}, {"ref": "J4", "val": "ME2-CO", "side": "F", "cx": 42.5, "cy": 19.2, "bbox": [41.6, 15.76, 43.4, 22.64], "rot": 90.0, "fp": "ME2-CO-Phi14x5_Socket", "lcsc": "", "mpn": "", "desc": "ME2-CO-Φ14×5 探头插座", "diff": "手焊插座", "tip": "严禁直接焊探头引脚！焊配套插座后插探头，注意CE/WE方向", "dnp": false, "pads": [[42.5, 21.74, 1.8, 1.8, "1"], [42.5, 16.66, 1.8, 1.8, "2"]]}, {"ref": "J5", "val": "JMP_CO", "side": "F", "cx": 35.37, "cy": 11.0, "bbox": [33.25, 10.15, 37.49, 11.85], "rot": 90.0, "fp": "PinHeader_1x02_P2.54mm_Vertical", "lcsc": "", "mpn": "", "desc": "2.54mm 探头断电短接跳线", "diff": "手焊", "tip": "长期存放断电时插短接帽保护CO探头", "dnp": false, "pads": [[34.1, 11.0, 1.7, 1.7, "1"], [36.64, 11.0, 1.7, 1.7, "2"]]}, {"ref": "J6", "val": "OLED_0.49_3V0", "side": "F", "cx": 27.41, "cy": 5.6, "bbox": [22.75, 4.75, 32.07, 6.45], "rot": 90.0, "fp": "PinSocket_1x04_P2.54mm_Vertical", "lcsc": "", "mpn": "", "desc": "0.49\" OLED 接口 (G/V/C/D)", "diff": "手焊低矮", "tip": "顶腔净高7.8mm，请用超矮排母或短排针低矮焊接！", "dnp": false, "pads": [[23.6, 5.6, 1.7, 1.7, "1"], [26.14, 5.6, 1.7, 1.7, "2"], [28.68, 5.6, 1.7, 1.7, "3"], [31.22, 5.6, 1.7, 1.7, "4"]]}, {"ref": "Q1", "val": "AO3401A", "side": "B", "cx": 26.49, "cy": 19.2, "bbox": [25.12, 17.95, 28.48, 20.45], "rot": 0.0, "fp": "SOT-23", "lcsc": "C15127", "mpn": "AO3401A", "desc": "AO3401A 电池防反接 P-MOS", "diff": "低", "tip": "SOT-23，保护BAT_SYS后级电路", "dnp": false, "pads": [[25.86, 20.15, 1.48, 0.6, "1"], [25.86, 18.25, 1.48, 0.6, "2"], [27.74, 19.2, 1.48, 0.6, "3"]]}, {"ref": "Q2", "val": "AO3401A", "side": "B", "cx": 21.19, "cy": 14.8, "bbox": [19.82, 13.55, 23.18, 16.05], "rot": 0.0, "fp": "SOT-23", "lcsc": "C15127", "mpn": "AO3401A", "desc": "AO3401A 电池采样高边开关", "diff": "低", "tip": "SOT-23", "dnp": false, "pads": [[20.56, 15.75, 1.48, 0.6, "1"], [20.56, 13.85, 1.48, 0.6, "2"], [22.44, 14.8, 1.48, 0.6, "3"]]}, {"ref": "Q3", "val": "AO3400A", "side": "B", "cx": 27.89, "cy": 14.8, "bbox": [26.52, 13.55, 29.88, 16.05], "rot": 0.0, "fp": "SOT-23", "lcsc": "C20917", "mpn": "AO3400A", "desc": "AO3400A 电池采样驱动 N-MOS", "diff": "低", "tip": "SOT-23，注意与Q1/Q2/Q4(AO3401A)区分丝印！", "dnp": false, "pads": [[27.26, 15.75, 1.48, 0.6, "1"], [27.26, 13.85, 1.48, 0.6, "2"], [29.14, 14.8, 1.48, 0.6, "3"]]}, {"ref": "Q4", "val": "AO3401A", "side": "F", "cx": 27.09, "cy": 10.2, "bbox": [25.72, 8.95, 29.08, 11.45], "rot": 0.0, "fp": "SOT-23", "lcsc": "C15127", "mpn": "AO3401A", "desc": "AO3401A OLED 断电开关 P-MOS", "diff": "低", "tip": "SOT-23，息屏0uA开关", "dnp": false, "pads": [[26.46, 9.25, 1.48, 0.6, "1"], [26.46, 11.15, 1.48, 0.6, "2"], [28.34, 10.2, 1.48, 0.6, "3"]]}, {"ref": "Q5", "val": "AO3400A", "side": "B", "cx": 8.69, "cy": 19.4, "bbox": [7.32, 18.15, 10.68, 20.65], "rot": 0.0, "fp": "SOT-23", "lcsc": "C20917", "mpn": "AO3400A", "desc": "AO3400A VBUS 隔离检测 N-MOS", "diff": "低", "tip": "SOT-23，注意与AO3401A区分！", "dnp": false, "pads": [[8.06, 20.35, 1.48, 0.6, "1"], [8.06, 18.45, 1.48, 0.6, "2"], [9.94, 19.4, 1.48, 0.6, "3"]]}, {"ref": "SW1", "val": "TS24CA", "side": "F", "cx": 16.8, "cy": 2.09, "bbox": [14.14, 0.58, 19.45, 3.77], "rot": 0.0, "fp": "SW-SMD_2P-TS24CA", "lcsc": "C393942", "mpn": "TS24CA", "desc": "TS24CA 侧按微动开关", "diff": "中（塑料怕热风）", "tip": "按键面朝顶边，对准两颗定位孔后烙铁手焊", "dnp": false, "pads": [[14.67, 1.23, 1.05, 1.3, ""], [15.95, 1.88, 0.7, 0.7, ""], [17.65, 1.88, 0.7, 0.7, ""], [18.92, 1.23, 1.05, 1.3, ""], [15.1, 3.17, 0.6, 1.2, "1"], [18.5, 3.17, 0.6, 1.2, "2"]]}, {"ref": "U1", "val": "E73-2G4M08S1C", "side": "F", "cx": 13.24, "cy": 11.78, "bbox": [4.08, 5.64, 19.56, 19.55], "rot": -90.0, "fp": "E73-2G4M08S1C", "lcsc": "C356849", "mpn": "E73-2G4M08S1C", "desc": "nRF52840 BLE 模组", "diff": "高（含底部15颗隐藏LGA焊盘）", "tip": "陶瓷天线朝左！必须钢网+加热台/热风枪整片回流", "dnp": false, "pads": [[5.08, 19.1, 2.0, 0.9, "1"], [6.35, 19.1, 2.0, 0.9, "2"], [7.6, 19.1, 2.0, 0.9, "3"], [8.89, 19.1, 2.0, 0.9, "4"], [10.16, 19.1, 2.0, 0.9, "5"], [11.43, 19.1, 2.0, 0.9, "6"], [12.7, 19.1, 2.0, 0.9, "7"], [13.97, 19.1, 2.0, 0.9, "8"], [15.24, 19.1, 2.0, 0.9, "9"], [16.52, 19.1, 2.0, 0.9, "10"], [19.11, 17.04, 0.9, 2.0, "11"], [17.02, 16.41, 0.9, 0.9, "12"], [19.11, 15.77, 0.9, 2.0, "13"], [17.02, 15.14, 0.9, 0.9, "14"], [19.11, 14.5, 0.9, 2.0, "15"], [17.02, 13.87, 0.9, 0.9, "16"], [19.11, 13.23, 0.9, 2.0, "17"], [17.02, 12.6, 0.9, 0.9, "18"], [19.11, 11.96, 0.9, 2.0, "19"], [17.02, 11.33, 0.9, 0.9, "20"], [19.11, 10.69, 0.9, 2.0, "21"], [17.02, 10.06, 0.9, 0.9, "22"], [19.11, 9.42, 0.9, 2.0, "23"], [17.02, 8.79, 0.9, 0.9, "24"], [19.11, 8.16, 0.9, 2.0, "25"], [16.52, 6.09, 2.0, 0.9, "26"], [15.24, 6.09, 2.0, 0.9, "27"], [14.61, 8.19, 0.9, 0.9, "28"], [13.97, 6.09, 2.0, 0.9, "29"], [13.34, 8.19, 0.9, 0.9, "30"], [12.7, 6.09, 2.0, 0.9, "31"], [12.07, 8.19, 0.9, 0.9, "32"], [11.43, 6.09, 2.0, 0.9, "33"], [10.8, 8.19, 0.9, 0.9, "34"], [10.16, 6.09, 2.0, 0.9, "35"], [9.53, 8.19, 0.9, 0.9, "36"], [8.89, 6.09, 2.0, 0.9, "37"], [8.26, 8.19, 0.9, 0.9, "38"], [7.62, 6.09, 2.0, 0.9, "39"], [6.99, 8.19, 0.9, 0.9, "40"], [6.35, 6.09, 2.0, 0.9, "41"], [5.72, 8.19, 0.9, 0.9, "42"], [5.08, 6.09, 2.0, 0.9, "43"]]}, {"ref": "U2", "val": "TPS7A0230PDBVR", "side": "B", "cx": 30.77, "cy": 19.2, "bbox": [29.2, 17.95, 32.8, 20.45], "rot": 0.0, "fp": "SOT-23-5", "lcsc": "C3747031", "mpn": "TPS7A0230PDBVR", "desc": "3.0V 超低功耗 LDO (25nA)", "diff": "低", "tip": "SOT-23-5，注意1脚白点方向", "dnp": false, "pads": [[29.86, 20.15, 1.32, 0.6, "1"], [29.86, 19.2, 1.32, 0.6, "2"], [29.86, 18.25, 1.32, 0.6, "3"], [32.14, 18.25, 1.32, 0.6, "4"], [32.14, 20.15, 1.32, 0.6, "5"]]}, {"ref": "U3", "val": "LMP91000SDX", "side": "F", "cx": 38.4, "cy": 6.6, "bbox": [36.05, 4.9, 40.76, 8.3], "rot": 0.0, "fp": "OnSemi_DFN-14-1EP_4x4mm_P0.5mm_EP2.7x3.4mm", "lcsc": "C2651584", "mpn": "LMP91000SDX/NOPB", "desc": "LMP91000 CO 模拟前端", "diff": "高（WSON-14 0.5mm+大散热盘）", "tip": "1脚朝左上；焊完清净周围助焊剂，勿沾湿旁边SHT40", "dnp": false, "pads": [[37.5, 5.47, 0.73, 0.91, ""], [37.5, 6.6, 0.73, 0.91, ""], [37.5, 7.73, 0.73, 0.91, ""], [38.4, 5.47, 0.73, 0.91, ""], [38.4, 6.6, 0.73, 0.91, ""], [38.4, 7.73, 0.73, 0.91, ""], [39.3, 5.47, 0.73, 0.91, ""], [39.3, 6.6, 0.73, 0.91, ""], [39.3, 7.73, 0.73, 0.91, ""], [36.43, 5.1, 0.75, 0.25, "1"], [36.43, 5.6, 0.75, 0.25, "2"], [36.43, 6.1, 0.75, 0.25, "3"], [36.43, 6.6, 0.75, 0.25, "4"], [36.43, 7.1, 0.75, 0.25, "5"], [36.43, 7.6, 0.75, 0.25, "6"], [36.43, 8.1, 0.75, 0.25, "7"], [40.38, 8.1, 0.75, 0.25, "8"], [40.38, 7.6, 0.75, 0.25, "9"], [40.38, 7.1, 0.75, 0.25, "10"], [40.38, 6.6, 0.75, 0.25, "11"], [40.38, 6.1, 0.75, 0.25, "12"], [40.38, 5.6, 0.75, 0.25, "13"], [40.38, 5.1, 0.75, 0.25, "14"], [38.4, 6.6, 2.7, 3.4, "15"]]}, {"ref": "U4", "val": "TP4057", "side": "B", "cx": 13.2, "cy": 19.4, "bbox": [11.4, 18.15, 15.0, 20.65], "rot": 0.0, "fp": "SOT-23-6", "lcsc": "C12044", "mpn": "TP4057-42-SOT26-R", "desc": "TP4057 单节锂电充电 IC", "diff": "低", "tip": "SOT-23-6，注意1脚三角标记", "dnp": false, "pads": [[12.06, 20.35, 1.32, 0.6, "1"], [12.06, 19.4, 1.32, 0.6, "2"], [12.06, 18.45, 1.32, 0.6, "3"], [14.34, 18.45, 1.32, 0.6, "4"], [14.34, 19.4, 1.32, 0.6, "5"], [14.34, 20.35, 1.32, 0.6, "6"]]}, {"ref": "U5", "val": "PAM8904EGPR", "side": "B", "cx": 35.0, "cy": 26.2, "bbox": [33.84, 25.05, 36.16, 27.35], "rot": 0.0, "fp": "PAM8904EGPR", "lcsc": "C510550", "mpn": "PAM8904EGPR", "desc": "PAM8904E 蜂鸣器升压驱动", "diff": "最高（2x2mm QFN-12 0.4mm）", "tip": "全板最难！必须少锡+钢网回流，防连锡短路", "dnp": false, "pads": [[34.07, 26.6, 0.45, 0.2, "1"], [34.07, 26.2, 0.45, 0.2, "2"], [34.07, 25.8, 0.45, 0.2, "3"], [34.6, 25.28, 0.2, 0.45, "4"], [35.0, 25.28, 0.2, 0.45, "5"], [35.4, 25.28, 0.2, 0.45, "6"], [35.93, 25.8, 0.45, 0.2, "7"], [35.93, 26.2, 0.45, 0.2, "8"], [35.93, 26.6, 0.45, 0.2, "9"], [35.4, 27.12, 0.2, 0.45, "10"], [35.0, 27.12, 0.2, 0.45, "11"], [34.6, 27.12, 0.2, 0.45, "12"], [35.0, 26.2, 0.9, 0.9, "13"]]}, {"ref": "U6", "val": "SHT40-AD1B-R2", "side": "F", "cx": 46.6, "cy": 6.6, "bbox": [45.65, 6.05, 47.55, 7.15], "rot": 0.0, "fp": "Sensirion_DFN-4_1.5x1.5mm_P0.8mm_SHT4x_NoCentralPad", "lcsc": "C2909890", "mpn": "SHT40-AD1B-R2", "desc": "SHT40 温湿度传感器", "diff": "高（1.5x1.5mm DFN-4 怕吹/怕洗）", "tip": "顶部白膜严禁热风直吹！严禁洗板水浸泡！", "dnp": false, "pads": [[45.9, 6.2, 0.5, 0.3, "1"], [45.9, 7.0, 0.5, 0.3, "2"], [47.3, 7.0, 0.5, 0.3, "3"], [47.3, 6.2, 0.5, 0.3, "4"]]}, {"ref": "Y1", "val": "32.768kHz", "side": "F", "cx": 24.2, "cy": 10.2, "bbox": [23.7, 8.05, 24.7, 12.35], "rot": 90.0, "fp": "Crystal_SMD_3215-2Pin_3.2x1.5mm", "lcsc": "C32346", "mpn": "Q13FC13500004", "desc": "32.768 kHz RTC 晶振", "diff": "低", "tip": "无极性 2-pin SMD3215", "dnp": false, "pads": [[24.2, 8.95, 1.0, 1.8, "1"], [24.2, 11.45, 1.0, 1.8, "2"]]}, {"ref": "C1", "val": "18pF", "side": "F", "cx": 23.6, "cy": 13.0, "bbox": [22.84, 12.69, 24.36, 13.31], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1549", "mpn": "0402CG180J500NT", "desc": "贴片电容 18pF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[23.12, 13.0, 0.56, 0.62, "1"], [24.08, 13.0, 0.56, 0.62, "2"]]}, {"ref": "C2", "val": "18pF", "side": "F", "cx": 26.0, "cy": 13.0, "bbox": [25.24, 12.69, 26.76, 13.31], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1549", "mpn": "0402CG180J500NT", "desc": "贴片电容 18pF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[25.52, 13.0, 0.56, 0.62, "1"], [26.48, 13.0, 0.56, 0.62, "2"]]}, {"ref": "C3", "val": "4.7uF", "side": "F", "cx": 11.6, "cy": 21.6, "bbox": [10.37, 21.12, 12.83, 22.08], "rot": 0.0, "fp": "C_0603_1608Metric", "lcsc": "C19666", "mpn": "CL10A475KO8NNNC", "desc": "贴片电容 4.7uF", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[10.82, 21.6, 0.9, 0.95, "1"], [12.38, 21.6, 0.9, 0.95, "2"]]}, {"ref": "C4", "val": "4.7uF", "side": "F", "cx": 17.6, "cy": 26.4, "bbox": [17.15, 25.14, 18.05, 27.66], "rot": 90.0, "fp": "C_0603_1608Metric", "lcsc": "C19666", "mpn": "CL10A475KO8NNNC", "desc": "贴片电容 4.7uF", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[17.6, 27.18, 0.9, 0.95, "1"], [17.6, 25.62, 0.9, 0.95, "2"]]}, {"ref": "C5", "val": "1uF", "side": "B", "cx": 26.4, "cy": 23.6, "bbox": [25.64, 23.29, 27.16, 23.91], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C52923", "mpn": "CL05A105KA5NQNC", "desc": "贴片电容 1uF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[25.92, 23.6, 0.56, 0.62, "1"], [26.88, 23.6, 0.56, 0.62, "2"]]}, {"ref": "C6", "val": "4.7uF", "side": "B", "cx": 30.8, "cy": 23.6, "bbox": [30.35, 22.34, 31.25, 24.86], "rot": 90.0, "fp": "C_0603_1608Metric", "lcsc": "C19666", "mpn": "CL10A475KO8NNNC", "desc": "贴片电容 4.7uF", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.8, 24.38, 0.9, 0.95, "1"], [30.8, 22.82, 0.9, 0.95, "2"]]}, {"ref": "C7", "val": "100nF", "side": "B", "cx": 24.8, "cy": 9.6, "bbox": [24.04, 9.29, 25.56, 9.91], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[24.32, 9.6, 0.56, 0.62, "1"], [25.28, 9.6, 0.56, 0.62, "2"]]}, {"ref": "C8", "val": "10uF", "side": "F", "cx": 23.6, "cy": 14.6, "bbox": [22.37, 14.12, 24.83, 15.07], "rot": 0.0, "fp": "C_0603_1608Metric", "lcsc": "C19702", "mpn": "CL10A106KP8NNNC", "desc": "贴片电容 10uF", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[22.82, 14.6, 0.9, 0.95, "1"], [24.38, 14.6, 0.9, 0.95, "2"]]}, {"ref": "C9", "val": "100nF", "side": "F", "cx": 26.0, "cy": 14.6, "bbox": [25.24, 14.29, 26.76, 14.91], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[25.52, 14.6, 0.56, 0.62, "1"], [26.48, 14.6, 0.56, 0.62, "2"]]}, {"ref": "C10", "val": "1uF", "side": "F", "cx": 36.2, "cy": 2.2, "bbox": [35.44, 1.89, 36.96, 2.51], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C52923", "mpn": "CL05A105KA5NQNC", "desc": "贴片电容 1uF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[35.72, 2.2, 0.56, 0.62, "1"], [36.68, 2.2, 0.56, 0.62, "2"]]}, {"ref": "C11", "val": "100nF", "side": "F", "cx": 38.6, "cy": 2.2, "bbox": [37.84, 1.89, 39.36, 2.51], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[38.12, 2.2, 0.56, 0.62, "1"], [39.08, 2.2, 0.56, 0.62, "2"]]}, {"ref": "C12", "val": "10nF C0G", "side": "F", "cx": 34.4, "cy": 7.2, "bbox": [33.95, 5.95, 34.85, 8.46], "rot": 90.0, "fp": "C_0603_1608Metric", "lcsc": "C389113", "mpn": "CC0603JRNPO9BN103", "desc": "贴片电容 10nF C0G", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[34.4, 7.98, 0.9, 0.95, "1"], [34.4, 6.42, 0.9, 0.95, "2"]]}, {"ref": "C13", "val": "100nF", "side": "F", "cx": 31.0, "cy": 15.2, "bbox": [30.24, 14.89, 31.76, 15.51], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.52, 15.2, 0.56, 0.62, "1"], [31.48, 15.2, 0.56, 0.62, "2"]]}, {"ref": "C14", "val": "10uF", "side": "B", "cx": 29.8, "cy": 27.6, "bbox": [28.58, 27.12, 31.03, 28.08], "rot": 0.0, "fp": "C_0603_1608Metric", "lcsc": "C19702", "mpn": "CL10A106KP8NNNC", "desc": "贴片电容 10uF", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[29.03, 27.6, 0.9, 0.95, "1"], [30.58, 27.6, 0.9, 0.95, "2"]]}, {"ref": "C15", "val": "100nF", "side": "B", "cx": 26.6, "cy": 27.6, "bbox": [25.84, 27.29, 27.36, 27.91], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[26.12, 27.6, 0.56, 0.62, "1"], [27.08, 27.6, 0.56, 0.62, "2"]]}, {"ref": "C16", "val": "1uF 50V", "side": "B", "cx": 38.0, "cy": 27.6, "bbox": [36.77, 27.12, 39.23, 28.08], "rot": 0.0, "fp": "C_0603_1608Metric", "lcsc": "C15849", "mpn": "CL10A105KB8NNNC", "desc": "贴片电容 1uF 50V", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[37.22, 27.6, 0.9, 0.95, "1"], [38.78, 27.6, 0.9, 0.95, "2"]]}, {"ref": "C17", "val": "1uF 50V", "side": "B", "cx": 38.0, "cy": 25.2, "bbox": [36.77, 24.72, 39.23, 25.68], "rot": 0.0, "fp": "C_0603_1608Metric", "lcsc": "C15849", "mpn": "CL10A105KB8NNNC", "desc": "贴片电容 1uF 50V", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[37.22, 25.2, 0.9, 0.95, "1"], [38.78, 25.2, 0.9, 0.95, "2"]]}, {"ref": "C18", "val": "1uF 50V", "side": "B", "cx": 38.0, "cy": 22.8, "bbox": [36.77, 22.32, 39.23, 23.28], "rot": 0.0, "fp": "C_0603_1608Metric", "lcsc": "C15849", "mpn": "CL10A105KB8NNNC", "desc": "贴片电容 1uF 50V", "diff": "低（0603）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[37.22, 22.8, 0.9, 0.95, "1"], [38.78, 22.8, 0.9, 0.95, "2"]]}, {"ref": "C19", "val": "100nF", "side": "F", "cx": 43.2, "cy": 6.0, "bbox": [42.92, 5.21, 43.48, 6.79], "rot": 90.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[43.2, 6.48, 0.56, 0.62, "1"], [43.2, 5.52, 0.56, 0.62, "2"]]}, {"ref": "C20", "val": "1uF", "side": "F", "cx": 30.8, "cy": 10.2, "bbox": [30.04, 9.89, 31.56, 10.51], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C52923", "mpn": "CL05A105KA5NQNC", "desc": "贴片电容 1uF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.32, 10.2, 0.56, 0.62, "1"], [31.28, 10.2, 0.56, 0.62, "2"]]}, {"ref": "C21", "val": "100nF", "side": "F", "cx": 28.6, "cy": 13.6, "bbox": [27.84, 13.29, 29.36, 13.91], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[28.12, 13.6, 0.56, 0.62, "1"], [29.08, 13.6, 0.56, 0.62, "2"]]}, {"ref": "C22", "val": "100nF (DNP)", "side": "F", "cx": 26.0, "cy": 16.0, "bbox": [25.24, 15.69, 26.76, 16.31], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "", "mpn": "", "desc": "预留空贴 (DNP)", "diff": "不焊", "tip": "默认留空不贴", "dnp": true, "pads": [[25.52, 16.0, 0.56, 0.62, "1"], [26.48, 16.0, 0.56, 0.62, "2"]]}, {"ref": "C23", "val": "100nF", "side": "B", "cx": 16.8, "cy": 4.2, "bbox": [16.04, 3.89, 17.56, 4.51], "rot": 0.0, "fp": "C_0402_1005Metric", "lcsc": "C1525", "mpn": "CL05B104KO5NNNC", "desc": "贴片电容 100nF", "diff": "低（0402）", "tip": "无极性 MLCC，推荐钢网+锡膏回流", "dnp": false, "pads": [[16.32, 4.2, 0.56, 0.62, "1"], [17.28, 4.2, 0.56, 0.62, "2"]]}, {"ref": "R1", "val": "5.1k", "side": "F", "cx": 6.4, "cy": 21.6, "bbox": [5.62, 21.28, 7.18, 21.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25905", "mpn": "0402WGF5101TCE", "desc": "贴片电阻 5.1k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[5.89, 21.6, 0.54, 0.64, "1"], [6.91, 21.6, 0.54, 0.64, "2"]]}, {"ref": "R2", "val": "5.1k", "side": "F", "cx": 8.8, "cy": 21.6, "bbox": [8.02, 21.28, 9.58, 21.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25905", "mpn": "0402WGF5101TCE", "desc": "贴片电阻 5.1k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[8.29, 21.6, 0.54, 0.64, "1"], [9.31, 21.6, 0.54, 0.64, "2"]]}, {"ref": "R3", "val": "4.7k", "side": "F", "cx": 17.6, "cy": 22.6, "bbox": [17.33, 21.77, 17.87, 23.43], "rot": 90.0, "fp": "R_0402_1005Metric", "lcsc": "C25900", "mpn": "0402WGF4701TCE", "desc": "贴片电阻 4.7k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[17.6, 23.11, 0.54, 0.64, "1"], [17.6, 22.09, 0.54, 0.64, "2"]]}, {"ref": "R4", "val": "100k", "side": "B", "cx": 6.0, "cy": 19.4, "bbox": [5.22, 19.08, 6.78, 19.72], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[5.49, 19.4, 0.54, 0.64, "1"], [6.51, 19.4, 0.54, 0.64, "2"]]}, {"ref": "R5", "val": "100k", "side": "B", "cx": 6.0, "cy": 17.6, "bbox": [5.22, 17.28, 6.78, 17.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[5.49, 17.6, 0.54, 0.64, "1"], [6.51, 17.6, 0.54, 0.64, "2"]]}, {"ref": "R6", "val": "100k", "side": "B", "cx": 16.8, "cy": 18.0, "bbox": [16.02, 17.68, 17.58, 18.32], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[16.29, 18.0, 0.54, 0.64, "1"], [17.31, 18.0, 0.54, 0.64, "2"]]}, {"ref": "R7", "val": "100k", "side": "B", "cx": 24.8, "cy": 14.8, "bbox": [24.02, 14.48, 25.58, 15.12], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[24.29, 14.8, 0.54, 0.64, "1"], [25.31, 14.8, 0.54, 0.64, "2"]]}, {"ref": "R8", "val": "100k", "side": "B", "cx": 28.2, "cy": 11.8, "bbox": [27.42, 11.48, 28.98, 12.12], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[27.69, 11.8, 0.54, 0.64, "1"], [28.71, 11.8, 0.54, 0.64, "2"]]}, {"ref": "R9", "val": "100k", "side": "B", "cx": 21.5, "cy": 11.4, "bbox": [20.72, 11.08, 22.28, 11.72], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[20.99, 11.4, 0.54, 0.64, "1"], [22.01, 11.4, 0.54, 0.64, "2"]]}, {"ref": "R10", "val": "100k", "side": "B", "cx": 24.8, "cy": 11.4, "bbox": [24.02, 11.08, 25.58, 11.72], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[24.29, 11.4, 0.54, 0.64, "1"], [25.31, 11.4, 0.54, 0.64, "2"]]}, {"ref": "R11", "val": "10k", "side": "F", "cx": 23.6, "cy": 16.0, "bbox": [22.82, 15.68, 24.38, 16.32], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25744", "mpn": "0402WGF1002TCE", "desc": "贴片电阻 10k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[23.09, 16.0, 0.54, 0.64, "1"], [24.11, 16.0, 0.54, 0.64, "2"]]}, {"ref": "R12", "val": "100R", "side": "F", "cx": 33.8, "cy": 2.2, "bbox": [33.02, 1.88, 34.58, 2.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25076", "mpn": "0402WGF1000TCE", "desc": "贴片电阻 100R", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[33.29, 2.2, 0.54, 0.64, "1"], [34.31, 2.2, 0.54, 0.64, "2"]]}, {"ref": "R13", "val": "0R", "side": "F", "cx": 41.2, "cy": 10.6, "bbox": [40.42, 10.28, 41.98, 10.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C17168", "mpn": "0402WGF0000TCE", "desc": "贴片电阻 0R", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[40.69, 10.6, 0.54, 0.64, "1"], [41.71, 10.6, 0.54, 0.64, "2"]]}, {"ref": "R14", "val": "DNP", "side": "F", "cx": 34.4, "cy": 4.6, "bbox": [34.13, 3.77, 34.67, 5.43], "rot": 90.0, "fp": "R_0402_1005Metric", "lcsc": "", "mpn": "", "desc": "预留空贴 (DNP)", "diff": "不焊", "tip": "默认留空不贴", "dnp": true, "pads": [[34.4, 5.11, 0.54, 0.64, "1"], [34.4, 4.09, 0.54, 0.64, "2"]]}, {"ref": "R15", "val": "1k", "side": "F", "cx": 31.0, "cy": 12.0, "bbox": [30.22, 11.68, 31.78, 12.32], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C11702", "mpn": "0402WGF1001TCE", "desc": "贴片电阻 1k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.49, 12.0, 0.54, 0.64, "1"], [31.51, 12.0, 0.54, 0.64, "2"]]}, {"ref": "R16", "val": "100k", "side": "B", "cx": 34.4, "cy": 19.6, "bbox": [33.62, 19.28, 35.18, 19.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[33.89, 19.6, 0.54, 0.64, "1"], [34.91, 19.6, 0.54, 0.64, "2"]]}, {"ref": "R17", "val": "100k", "side": "B", "cx": 34.4, "cy": 18.0, "bbox": [33.62, 17.68, 35.18, 18.32], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[33.89, 18.0, 0.54, 0.64, "1"], [34.91, 18.0, 0.54, 0.64, "2"]]}, {"ref": "R18", "val": "100k", "side": "B", "cx": 34.4, "cy": 16.4, "bbox": [33.62, 16.08, 35.18, 16.72], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[33.89, 16.4, 0.54, 0.64, "1"], [34.91, 16.4, 0.54, 0.64, "2"]]}, {"ref": "R19", "val": "0R", "side": "B", "cx": 34.4, "cy": 22.6, "bbox": [33.62, 22.28, 35.18, 22.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C17168", "mpn": "0402WGF0000TCE", "desc": "贴片电阻 0R", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[33.89, 22.6, 0.54, 0.64, "1"], [34.91, 22.6, 0.54, 0.64, "2"]]}, {"ref": "R20", "val": "4.7k", "side": "F", "cx": 41.2, "cy": 2.2, "bbox": [40.42, 1.88, 41.98, 2.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25900", "mpn": "0402WGF4701TCE", "desc": "贴片电阻 4.7k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[40.69, 2.2, 0.54, 0.64, "1"], [41.71, 2.2, 0.54, 0.64, "2"]]}, {"ref": "R21", "val": "4.7k", "side": "F", "cx": 41.2, "cy": 3.8, "bbox": [40.42, 3.48, 41.98, 4.12], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25900", "mpn": "0402WGF4701TCE", "desc": "贴片电阻 4.7k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[40.69, 3.8, 0.54, 0.64, "1"], [41.71, 3.8, 0.54, 0.64, "2"]]}, {"ref": "R22", "val": "100k", "side": "F", "cx": 30.8, "cy": 8.6, "bbox": [30.02, 8.28, 31.58, 8.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.29, 8.6, 0.54, 0.64, "1"], [31.31, 8.6, 0.54, 0.64, "2"]]}, {"ref": "R23", "val": "4.7k", "side": "F", "cx": 28.6, "cy": 15.2, "bbox": [27.82, 14.88, 29.38, 15.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25900", "mpn": "0402WGF4701TCE", "desc": "贴片电阻 4.7k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[28.09, 15.2, 0.54, 0.64, "1"], [29.11, 15.2, 0.54, 0.64, "2"]]}, {"ref": "R24", "val": "4.7k", "side": "F", "cx": 31.0, "cy": 13.6, "bbox": [30.22, 13.28, 31.78, 13.92], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25900", "mpn": "0402WGF4701TCE", "desc": "贴片电阻 4.7k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.49, 13.6, 0.54, 0.64, "1"], [31.51, 13.6, 0.54, 0.64, "2"]]}, {"ref": "R25", "val": "100k", "side": "F", "cx": 21.0, "cy": 2.2, "bbox": [20.22, 1.88, 21.78, 2.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25741", "mpn": "0402WGF1003TCE", "desc": "贴片电阻 100k", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[20.49, 2.2, 0.54, 0.64, "1"], [21.51, 2.2, 0.54, 0.64, "2"]]}, {"ref": "R26", "val": "470R", "side": "F", "cx": 26.6, "cy": 2.2, "bbox": [25.82, 1.88, 27.38, 2.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25117", "mpn": "0402WGF4700TCE", "desc": "贴片电阻 470R", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[26.09, 2.2, 0.54, 0.64, "1"], [27.11, 2.2, 0.54, 0.64, "2"]]}, {"ref": "R27", "val": "220R", "side": "F", "cx": 29.0, "cy": 2.2, "bbox": [28.22, 1.88, 29.78, 2.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25091", "mpn": "0402WGF2200TCE", "desc": "贴片电阻 220R", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[28.49, 2.2, 0.54, 0.64, "1"], [29.51, 2.2, 0.54, 0.64, "2"]]}, {"ref": "R28", "val": "220R", "side": "F", "cx": 31.4, "cy": 2.2, "bbox": [30.62, 1.88, 32.18, 2.52], "rot": 0.0, "fp": "R_0402_1005Metric", "lcsc": "C25091", "mpn": "0402WGF2200TCE", "desc": "贴片电阻 220R", "diff": "低（0402）", "tip": "无极性，推荐钢网+锡膏回流", "dnp": false, "pads": [[30.89, 2.2, 0.54, 0.64, "1"], [31.91, 2.2, 0.54, 0.64, "2"]]}, {"ref": "TP1", "val": "BAT_RAW", "side": "B", "cx": 8.5, "cy": 10.0, "bbox": [8.0, 9.5, 9.0, 10.5], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (BAT_RAW)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[8.5, 10.0, 1.0, 1.0, "1"]]}, {"ref": "TP2", "val": "BAT_SYS", "side": "B", "cx": 11.5, "cy": 10.0, "bbox": [11.0, 9.5, 12.0, 10.5], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (BAT_SYS)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[11.5, 10.0, 1.0, 1.0, "1"]]}, {"ref": "TP3", "val": "3V0", "side": "B", "cx": 14.5, "cy": 10.0, "bbox": [14.0, 9.5, 15.0, 10.5], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (3V0)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[14.5, 10.0, 1.0, 1.0, "1"]]}, {"ref": "TP4", "val": "AFE_VDD", "side": "B", "cx": 36.5, "cy": 5.5, "bbox": [36.0, 5.0, 37.0, 6.0], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (AFE_VDD)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[36.5, 5.5, 1.0, 1.0, "1"]]}, {"ref": "TP5", "val": "VOUT", "side": "B", "cx": 39.5, "cy": 5.5, "bbox": [39.0, 5.0, 40.0, 6.0], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (VOUT)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[39.5, 5.5, 1.0, 1.0, "1"]]}, {"ref": "TP6", "val": "SWDIO", "side": "B", "cx": 8.5, "cy": 13.5, "bbox": [8.0, 13.0, 9.0, 14.0], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (SWDIO)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[8.5, 13.5, 1.0, 1.0, "1"]]}, {"ref": "TP7", "val": "SWCLK", "side": "B", "cx": 11.5, "cy": 13.5, "bbox": [11.0, 13.0, 12.0, 14.0], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (SWCLK)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[11.5, 13.5, 1.0, 1.0, "1"]]}, {"ref": "TP8", "val": "RESET", "side": "B", "cx": 14.5, "cy": 13.5, "bbox": [14.0, 13.0, 15.0, 14.0], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (RESET)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[14.5, 13.5, 1.0, 1.0, "1"]]}, {"ref": "TP9", "val": "GND", "side": "B", "cx": 17.5, "cy": 10.0, "bbox": [17.0, 9.5, 18.0, 10.5], "rot": 0.0, "fp": "TestPoint_Pad_D1.0mm", "lcsc": "", "mpn": "", "desc": "测试点 (GND)", "diff": "无需焊接", "tip": "万用表/示波器调试触点", "dnp": false, "pads": [[17.5, 10.0, 1.0, 1.0, "1"]]}];
+let currentSide = 'F';
+let groupMode = true;
+let selectedRefs = new Set();
+const STORAGE_KEY = 'co_monitor_solder_done_v1';
+let doneSet = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+
+function saveDone() { localStorage.setItem(STORAGE_KEY, JSON.stringify([...doneSet])); updateProg(); }
+function updateProg() {
+  const solderable = PARTS.filter(p => !p.dnp && !p.ref.startsWith('TP'));
+  const doneCount = solderable.filter(p => doneSet.has(p.ref)).length;
+  document.getElementById('prog').textContent = `已焊 ${doneCount} / ${solderable.length}`;
+}
+
+function setSide(s) {
+  currentSide = s;
+  document.getElementById('btnF').classList.toggle('active', s==='F');
+  document.getElementById('btnB').classList.toggle('active', s==='B');
+  renderBoard();
+}
+
+function toggleGroup() {
+  groupMode = !groupMode;
+  document.getElementById('btnMode').textContent = `按同值合并: ${groupMode ? '开' : '关'}`;
+  renderTable();
+}
+
+function mx(x) { return currentSide === 'B' ? (50 - x) : x; }
+
+function diffBadge(d) {
+  if (d.includes('高')) return `<span class="badge b-high">${d}</span>`;
+  if (d.includes('中')) return `<span class="badge b-mid">${d}</span>`;
+  if (d.includes('不焊') || d.includes('无需')) return `<span class="badge b-dnp">${d}</span>`;
+  return `<span class="badge b-low">${d}</span>`;
+}
+
+function showInfo(refs) {
+  const list = PARTS.filter(p => refs.includes(p.ref));
+  if (!list.length) return;
+  const p = list[0];
+  const refText = list.map(x => x.ref).join(', ');
+  const sides = [...new Set(list.map(x => x.side === 'F' ? '正面' : '背面'))].join(' / ');
+  document.getElementById('infoBar').innerHTML = `
+    <div class="title">${refText} — ${p.val} ${diffBadge(p.diff)}</div>
+    <div class="meta">
+      <b>功能：</b>${p.desc} &nbsp;|&nbsp; <b>位置：</b>${sides} &nbsp;|&nbsp; <b>封装：</b>${p.fp} ${p.lcsc ? `| <b>LCSC：</b><code>${p.lcsc}</code>` : ''}<br/>
+      <b>焊接要点：</b>${p.tip || '常规贴片焊接'}
+    </div>`;
+}
+
+function selectRefs(refs, autoSwitch=true) {
+  selectedRefs = new Set(refs);
+  const matched = PARTS.filter(p => selectedRefs.has(p.ref));
+  if (autoSwitch && matched.length) {
+    const onCur = matched.some(p => p.side === currentSide);
+    if (!onCur) setSide(matched[0].side);
+  }
+  showInfo(refs);
+  renderBoard();
+  renderTable();
+}
+
+function renderBoard() {
+  const svg = document.getElementById('board');
+  const holes = [[2.3,2.3],[47.7,2.3],[2.3,27.7],[47.7,27.7]];
+  let h = `
+    <rect x="0" y="0" width="50" height="30" rx="2" ry="2" fill="#123822" stroke="#22c55e" stroke-width="0.25"/>
+    ${holes.map(([x,y]) => `<circle cx="${mx(x)}" cy="${y}" r="1.1" fill="#090f1d" stroke="#64748b" stroke-width="0.15"/>`).join('')}
+    <rect x="${mx(44.2) - (currentSide==='B'?0.8:0)}" y="4.2" width="0.8" height="4.8" fill="#090f1d" opacity="0.9"/>
+    <rect x="${mx(48.8) - (currentSide==='B'?0:4.6)}" y="8.2" width="4.6" height="0.8" fill="#090f1d" opacity="0.9"/>
+  `;
+  // BLE antenna keepout visual hint
+  const antX = currentSide === 'B' ? 46 : 0;
+  h += `<rect x="${antX}" y="4.6" width="4.0" height="14.9" fill="#0ea5e918" stroke="#38bdf8" stroke-dasharray="0.6 0.4" stroke-width="0.12"/>`;
+  h += `<text x="${antX+2}" y="12.3" font-size="1.1" fill="#38bdf888" text-anchor="middle">ANT</text>`;
+
+  // J4 CO outline hint on Top
+  if (currentSide === 'F') {
+    h += `<circle cx="42.5" cy="19.2" r="7.0" fill="none" stroke="#94a3b8" stroke-dasharray="0.8 0.5" stroke-width="0.18"/>`;
+    h += `<rect x="22.0" y="17.4" width="12.0" height="12.0" fill="none" stroke="#94a3b8" stroke-width="0.18"/>`;
+  }
+
+  const sideParts = PARTS.filter(p => p.side === currentSide);
+  for (const p of sideParts) {
+    const isSel = selectedRefs.has(p.ref);
+    const isDone = doneSet.has(p.ref);
+    const [x0, y0, x1, y1] = p.bbox;
+    const bx = Math.min(mx(x0), mx(x1));
+    const bw = Math.max(0.9, Math.abs(mx(x1) - mx(x0)));
+    const bh = Math.max(0.7, y1 - y0);
+    const padFill = isSel ? '#facc15' : (isDone ? '#22c55e88' : (p.ref.startsWith('TP') ? '#eab308' : '#cbd5e1'));
+    const boxStroke = isSel ? '#facc15' : (p.diff.includes('高') ? '#f87171' : '#64748b');
+
+    h += `<g style="cursor:pointer" onclick="selectRefs(['${p.ref}'], false)">`;
+    h += `<rect x="${bx - 0.2}" y="${y0 - 0.2}" width="${bw + 0.4}" height="${bh + 0.4}" rx="0.2" fill="${isSel ? '#facc1533' : '#ffffff0c'}" stroke="${boxStroke}" stroke-width="${isSel ? 0.35 : 0.12}"/>`;
+    for (const [px, py, pw, ph, pnum] of p.pads) {
+      const rx = mx(px) - pw / 2;
+      const ry = py - ph / 2;
+      const p1 = (pnum === '1' && p.pads.length > 2);
+      h += `<rect x="${rx}" y="${ry}" width="${pw}" height="${ph}" rx="0.08" fill="${p1 ? '#38bdf8' : padFill}"/>`;
+    }
+    if (isSel) {
+      h += `<circle cx="${mx(p.cx)}" cy="${p.cy}" r="${Math.max(bw, bh)/2 + 1.3}" fill="none" stroke="#facc15" stroke-width="0.45"/>`;
+    }
+    const fs = p.ref.length <= 2 ? 1.15 : 0.95;
+    h += `<text x="${mx(p.cx)}" y="${p.cy + 0.35}" font-size="${fs}" font-weight="700" fill="${isSel ? '#fef08a' : '#ffffff'}" stroke="#000000aa" stroke-width="0.18" paint-order="stroke" text-anchor="middle">${p.ref}</text>`;
+    h += `</g>`;
+  }
+  svg.innerHTML = h;
+}
+
+function renderTable() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const tbody = document.getElementById('bomBody');
+  let rows = [];
+
+  if (groupMode) {
+    const map = new Map();
+    for (const p of PARTS) {
+      const key = p.ref.startsWith('TP') ? 'TP_GROUP' : `${p.val}||${p.lcsc}||${p.fp}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(p);
+    }
+    for (const grp of map.values()) {
+      const refs = grp.map(x => x.ref);
+      const p0 = grp[0];
+      const text = `${refs.join(' ')} ${p0.val} ${p0.lcsc} ${p0.desc}`.toLowerCase();
+      if (q && !text.includes(q)) continue;
+      const sides = [...new Set(grp.map(x => x.side === 'F' ? '正' : '背'))].join('/');
+      const allDone = refs.every(r => doneSet.has(r));
+      const anySel = refs.some(r => selectedRefs.has(r));
+      rows.push({ refs, label: refs.join(', '), val: `${p0.val} (×${grp.length})`, lcsc: p0.lcsc || '-', sides, diff: p0.diff, allDone, anySel });
+    }
+  } else {
+    for (const p of PARTS) {
+      const text = `${p.ref} ${p.val} ${p.lcsc} ${p.desc}`.toLowerCase();
+      if (q && !text.includes(q)) continue;
+      rows.push({ refs: [p.ref], label: p.ref, val: `${p.val} · ${p.desc}`, lcsc: p.lcsc || '-', sides: p.side === 'F' ? '正' : '背', diff: p.diff, allDone: doneSet.has(p.ref), anySel: selectedRefs.has(p.ref) });
+    }
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const refArr = JSON.stringify(r.refs).replace(/"/g, '&quot;');
+    return `<tr class="item ${r.anySel ? 'selected' : ''} ${r.allDone ? 'done' : ''}" onclick="selectRefs(${refArr})">
+      <td onclick="event.stopPropagation()"><input type="checkbox" ${r.allDone ? 'checked' : ''} onchange="toggleDone(${refArr}, this.checked)" /></td>
+      <td><b>${r.label}</b></td>
+      <td>${r.val}</td>
+      <td><code>${r.lcsc}</code></td>
+      <td>${r.sides}</td>
+      <td>${diffBadge(r.diff)}</td>
+    </tr>`;
+  }).join('');
+  updateProg();
+}
+
+function toggleDone(refs, checked) {
+  for (const r of refs) { if (checked) doneSet.add(r); else doneSet.delete(r); }
+  saveDone();
+  renderBoard();
+  renderTable();
+}
+
+renderBoard();
+renderTable();
+</script>
+</body>
+</html>

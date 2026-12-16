@@ -6,10 +6,10 @@
 	(paper "A3")
 	(title_block
 		(title "Portable Camping CO Monitor & Alarm")
-		(date "2026-12-15")
-		(rev "B")
+		(date "2026-12-16")
+		(rev "C")
 		(company "DIY Hardware")
-		(comment 1 "Ultra-low-power BLE CO Monitor Rev.B (nRF52840 + LMP91000 + ME2-CO-Phi14x5 + SHT40 + 0.96in OLED)")
+		(comment 1 "Ultra-low-power BLE CO Monitor Rev.B (nRF52840 + LMP91000 + ME2-CO-Phi14x5 + SHT40 + 1.3in OLED + 402035 Portrait)")
 		(comment 2 "3.0V regulated domain (TPS7A0230, Iq=25nA), VBAT-direct B.Cu piezo alarm (PAM8904E + Murata 12mm), 302030 LiPo")
 	)
 	(lib_symbols
@@ -7478,7 +7478,7 @@
 		(uuid "f20f9091-a7ac-437c-8462-3b2f6086d957")
 		(property "Reference" "J6" (at 375.9200 146.0500 0) (effects (font (size 1.27 1.27))))
 		(property "Value" "OLED_0.96_YouXin" (at 375.9200 148.5900 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "co_monitor:OLED_0.96_YouXin_4P" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "co_monitor:OLED_1.3_YouXin_4P" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "OLED_0.96_I2C_4P" (at 375.9200 142.2400 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "9806e09f-1d36-4745-81a3-31481b735d96"))

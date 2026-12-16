@@ -13,17 +13,17 @@
 
 ## 外观与 3D 实体干涉校验预览（6 子装配体干涉体积：`0.0000 mm³`）
 
-| 正视图（PTH-10D 烟熏亚克力镜片 + 1.3" OLED + CO 气栅） | 3D 整机装配（透明上壳 · 竖版掌中比例） | 背视图（402035 零焊脚电池仓 / BZ1 背 7 孔） |
+| 正视图（哑光军绿 + 烟熏镜片 + 炭黑挂耳） | 实体斜视效果（军绿/炭黑拼色 + 救援橘键） | 整机透视装配（内部堆叠零干涉） |
 | :---: | :---: | :---: |
-| ![正视图](mech/enclosure_assembly_top.png) | ![整机装配](mech/enclosure_assembly_iso.png) | ![背视图](mech/enclosure_assembly_bottom.png) |
+| ![正视图](mech/enclosure_assembly_top.png) | ![实体斜视](mech/enclosure_assembly_hero.png) | ![整机透视](mech/enclosure_assembly_iso.png) |
 
-| 横剖面（1.25mm 镜片胶槽 / 1.0mm 托台 / 1.3" OLED / 402035） | 纵剖面（ME2-CO 导流腔 / OLED / RGB 导光柱 / SWD） | 声学横剖面（BZ1 背 7 孔 + 右侧出音槽 / USB-C） |
+| 背视图（402035 零焊脚仓 / BZ1 背 7 孔） | 横剖面（1.25mm 胶槽 / 1.0mm 托台 / OLED） | 纵剖面（ME2-CO 导流腔 / RGB / SWD） |
 | :---: | :---: | :---: |
-| ![OLED 横剖面](mech/enclosure_section_oled.png) | ![CO 纵剖面](mech/enclosure_section_co.png) | ![BZ1 剖面](mech/enclosure_section_bz1.png) |
+| ![背视图](mech/enclosure_assembly_bottom.png) | ![OLED 横剖面](mech/enclosure_section_oled.png) | ![CO 纵剖面](mech/enclosure_section_co.png) |
 
-| 4 层竖版 PCB 正面 3D 渲染（含全 1:1 模型） | 4 层竖版 PCB 背面 3D 渲染（电池仓 0 器件 0 焊脚） |
-| :---: | :---: |
-| ![PCB Top](boards/co_monitor/pcb_top.png) | ![PCB Bottom](boards/co_monitor/pcb_bottom.png) |
+| 声学横剖面（BZ1 背 7 孔 + 右侧出音槽） | 4 层竖版 PCB 正面 3D 渲染 | 4 层竖版 PCB 背面 3D 渲染 |
+| :---: | :---: | :---: |
+| ![BZ1 剖面](mech/enclosure_section_bz1.png) | ![PCB Top](boards/co_monitor/pcb_top.png) | ![PCB Bottom](boards/co_monitor/pcb_bottom.png) |
 
 ---
 
@@ -104,7 +104,7 @@
 2. **清洗烘干、先验 `J5` 开路与测核心**：彻底洗净 `U3` (`LMP91000`) 周围助焊剂并充分烘干（避开 `U6`）；⚠️因 1.3" OLED 下边缘投影（`Y≈139.1 mm`）会遮挡 `J5` 部分区域，**装屏前务必先目检并用万用表蜂鸣档确认 `J5` 完全开路无残锡**；经背面 SWD 测试焊盘（`J3` 选焊，建议探针夹）烧录测试固件，确认 BLE、I2C、3.0 V LDO、`LMP91000` 寄存器回读正常（并可临时插线试亮 `1.3"` `SH1106` 屏幕）。
 3. **烙铁手焊塑料件与 1.3" 大屏**：依次手焊 `J1`、`J2`、`BZ1`、`SW1`，控制 **`4.5 mm` 精准间距**焊平 `J6`（1.3" OLED），上电复测 `SH1106` 显示与按键。
 4. **最后快焊 CO 探头 & 装壳实测**：快焊 `J4` (`ME2-CO`, ≤350℃/≤3s)；用 3M 胶带将烟熏亚克力镜片贴入上壳凹槽；核对受保护 `402035` 锂电极性后接入并锁紧 4 颗 **`M2×12 mm`** 螺丝；整机老化 ≥48 h 后逐台完成洁净空气零点、已知标气响应、超量程/故障提示、低电下 BLE+蜂鸣升压纹波/复位/CO 基线抗扰、充电截止温升及合壳声压实测。
-5. **3D 打印建议**：推荐 **ASA 或 ABS**，三件均**平放免支撑打印**：
-   - `co_monitor_top.stl`（顶面朝下，0.20 mm 层高，3–4 圈外壁确保螺柱与镜片托台刚性）
-   - `co_monitor_bottom.stl`（底面朝下，0.20 mm 层高，挂绳耳区域 100% 实心填充）
-   - `co_monitor_button.stl`（挡边朝下，0.12–0.16 mm 层高，推荐橙/红撞色）
+5. **3D 打印建议与户外机能森系配色**：推荐 **ASA 或 ABS**，三件均**平放免支撑打印**：
+   - `co_monitor_top.stl`：**哑光军绿 / 橄榄绿**（`#3F5243`，顶面朝下，0.20 mm 层高，3–4 圈外壁确保螺柱与镜片托台刚性）
+   - `co_monitor_bottom.stl`：**深炭黑 / 哑光黑灰**（`#262B30`，底面朝下，0.20 mm 层高，挂绳耳区域 100% 实心填充）
+   - `co_monitor_button.stl`：**高辨识救援橘**（`#E85D22`，挡边朝下，0.12–0.16 mm 层高，野外盲摸定位）

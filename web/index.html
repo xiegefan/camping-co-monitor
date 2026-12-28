@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CO Monitor Rev.C1 — 离线蓝牙曲线与标定仪表盘</title>
+<style>
+  :root {
+    --bg: #0b1120; --card: #151f33; --card-alt: #1b2840; --border: #2a3a57;
+    --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
+    --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13.5px; line-height: 1.5;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 17, 32, 0.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border); padding: 12px 18px;
+  }
+  .head-inner {
+    max-width: 1240px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  h1 { margin: 0; font-size: 17.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--border); color: var(--accent);
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    background: #23324d; color: var(--text); border: 1px solid #3a4f75;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-family: inherit;
+  }
+  button:hover { background: #2e4266; }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #082f49; border-color: var(--accent); font-weight: 700; }
+  button.success { background: #15803d; border-color: #22c55e; color: #f0fdf4; font-weight: 600; }
+  button.warn { background: #78350f; border-color: #f59e0b; color: #fef3c7; }
+  button.danger { background: #5c1616; border-color: #991b1b; color: #fecaca; }
+  input, select {
+    background: #0b1120; color: var(--text); border: 1px solid #3a4f75;
+    border-radius: 8px; padding: 6px 9px; font-size: 12.5px; font-family: inherit;
+  }
+  main { max-width: 1240px; margin: 16px auto 48px; padding: 0 16px; display: flex; flex-direction: column; gap: 14px; }
+  .banner {
+    padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: #131f36; font-size: 12.5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  }
+  .banner.warn { background: #2d1a06; border-color: #92400e; color: #fde68a; }
+  .banner.danger { background: #3f0e0e; border-color: #dc2626; color: #fecaca; font-weight: 600; }
+  .banner.info { background: #172554; border-color: #1d4ed8; color: #bfdbfe; font-weight: 600; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .card-pad { padding: 14px 16px; }
+  .card-head {
+    background: var(--card-alt); border-bottom: 1px solid var(--border);
+    padding: 10px 14px; font-weight: 700; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); }
+  .kpi-big { font-size: 34px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .kpi-med { font-size: 24px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px;
+    padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border);
+  }
+  .tag.ok { background: #052e16; border-color: #166534; color: #86efac; }
+  .tag.warn { background: #451a03; border-color: #92400e; color: #fde68a; }
+  .tag.danger { background: #450a0a; border-color: #991b1b; color: #fca5a5; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  canvas { width: 100%; height: 240px; display: block; background: #0c1424; border-radius: 8px; border: 1px solid #22304a; }
+  .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; font-size: 12.5px; }
+  .kv-row { display: flex; justify-content: space-between; border-bottom: 1px dashed #25344f; padding-bottom: 4px; gap: 8px; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .ctrl-row:last-child { margin-bottom: 0; }
+  .log-box {
+    max-height: 150px; overflow-y: auto; background: #0a101d; border: 1px solid #22304a;
+    border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #cbd5e1;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-inner">
+    <h1>🏕️ CO Monitor Rev.C1 蓝牙仪表盘 <span class="pill" id="connPill">未连接</span></h1>
+    <div class="toolbar">
+      <button class="primary" id="btnConnect">🔗 连接设备 (BLE)</button>
+      <button id="btnDisconnect" disabled>断开</button>
+      <button id="btnDemo">🧪 模拟演示</button>
+      <button id="btnSyncTime" disabled>🕒 对时</button>
+      <button id="btnSelfTest" disabled>🔍 电子自检</button>
+      <button class="warn" id="btnHush" disabled>🔕 远程消音 (需授权)</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="banner warn">
+    <div>⚠️ <b>辅助监测声明</b>：本设备为 DIY 辅助一氧化碳监测与过夜记录仪（非 UL 2034 / EN 50291 认证），露营必须与商品 CO 报警器共同使用；新探头需通电老化 ≥48 h 并用标气校准。</div>
+    <div id="secCtxTag"></div>
+  </div>
+
+  <div id="demoBanner" class="banner info" style="display:none">🧪 当前处于离线模拟演示模式（仅用于界面预览，非真实传感器数据；连接真实设备时自动退出）</div>
+  <div id="staleBanner" class="banner warn" style="display:none">⚠️ 超过 10 秒未收到设备实时遥测，界面数值可能已过期，请检查蓝牙连接距离或设备电量。</div>
+  <div id="alarmBanner" class="banner danger" style="display:none"></div>
+
+  <!-- Live KPIs -->
+  <section class="grid-4">
+    <div class="card card-pad">
+      <div class="kpi-label">一氧化碳浓度 (CO)</div>
+      <div class="kpi-big" id="valCo" style="color:var(--muted)">--.- <small style="font-size:15px">ppm</small></div>
+      <div class="kpi-sub" id="valCoSub">等待连接设备...</div>
+    </div>
+    <div class="card card-pad">
+      <div class="kpi-label">环境温湿度 (SHT40)</div>
+      <div class="kpi-med" id="valEnv">--.-℃ / --%</div>
+      <div class="kpi-sub" id="valEnvSub">充电安全建议窗口 10–35℃</div>
+    </div>
+    <div class="card card-pad">
+      <div class="kpi-label">电池与充电 (402035 LiPo)</div>
+      <div class="kpi-med" id="valBat">-.-- V</div>
+      <div class="kpi-sub" id="valBatSub">未连接</div>
+    </div>
+    <div class="card card-pad">
+      <div class="kpi-label">AFE 模拟前端诊断 (LMP91000)</div>
+      <div class="kpi-med mono" id="valAfe">--- / --- mV</div>
+      <div class="kpi-sub" id="valAfeSub">VOUT / AFE_VDD · 增益 --</div>
+    </div>
+  </section>
+
+  <!-- Chart & History Sync -->
+  <section class="card">
+    <div class="card-head">
+      <div>📈 实时 &amp; 过夜历史曲线 <span class="pill" id="ptsPill">0 点</span></div>
+      <div class="toolbar">
+        <select id="datasetSelect">
+          <option value="live">实时遥测流</option>
+          <option value="hist">板载 Flash 过夜日志</option>
+        </select>
+        <select id="chartSeries">
+          <option value="co">CO 浓度 (ppm)</option>
+          <option value="temp">温度 (℃)</option>
+          <option value="rh">湿度 (%RH)</option>
+          <option value="vbat">电池电压 (V)</option>
+        </select>
+        <button class="success" id="btnSyncLogs" disabled>📥 同步 Flash 日志</button>
+        <button id="btnStopSync" disabled>⏹ 停止同步</button>
+        <button id="btnExportCsv" disabled>💾 导出当前 CSV</button>
+        <button id="btnClearChart">清空当前画面</button>
+      </div>
+    </div>
+    <div class="card-pad">
+      <canvas id="trendCanvas" width="1160" height="240"></canvas>
+      <div class="kpi-sub" id="chartStats" style="margin-top:8px">连接设备后自动绘制实时曲线，或切到「板载 Flash 过夜日志」并点「同步 Flash 日志」下载 224 KB 循环记录。</div>
+    </div>
+  </section>
+
+  <!-- Controls & Diagnostics -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div>🛠️ 校准与参数配置（安全互锁）</div>
+        <span class="tag warn" id="armBadge">🔒 需双击设备侧键 SW1 授权 30s</span>
+      </div>
+      <div class="card-pad">
+        <div class="ctrl-row">
+          <button id="btnCalZero" disabled>1. 洁净空气零点校准</button>
+          <input id="inSpanPpm" type="number" min="20" max="1000" step="1" value="100" style="width:90px" />
+          <span style="font-size:12px;color:var(--muted)">ppm 标气</span>
+          <button id="btnCalSpan" disabled>2. 量程校准</button>
+        </div>
+        <div class="ctrl-row">
+          <label style="font-size:12px;color:var(--muted)">LMP91000 TIA 增益</label>
+          <select id="selGain">
+            <option value="2">350 kΩ (TIACN=0x1D · 推荐默认)</option>
+            <option value="1">120 kΩ (TIACN=0x19 · 中增益)</option>
+            <option value="0">35 kΩ (TIACN=0x15 · 高量程实验)</option>
+          </select>
+          <button id="btnSetGain" disabled>应用增益</button>
+        </div>
+        <div class="ctrl-row">
+          <label style="font-size:12px;color:var(--muted)">预警/报警阈值 (ppm)</label>
+          <input id="inPrePpm" type="number" min="10" max="200" value="30" style="width:74px" />
+          <span>/</span>
+          <input id="inAlmPpm" type="number" min="20" max="400" value="70" style="width:74px" />
+          <button id="btnSetThr" disabled>保存阈值</button>
+        </div>
+        <div class="ctrl-row">
+          <button id="btnFetShortOn" disabled>探头存放短接 ON</button>
+          <button id="btnFetShortOff" disabled>恢复正常监测</button>
+          <button class="danger" id="btnCalReset" disabled>恢复默认校准</button>
+          <button class="danger" id="btnClearLogs" disabled>清空 Flash 日志</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>🔎 硬件与校准状态</div>
+        <button id="btnReadDiag" disabled>🔄 刷新诊断</button>
+      </div>
+      <div class="card-pad">
+        <div class="kv-grid">
+          <div class="kv-row"><span>测量状态</span><b id="dMeas">-</b></div>
+          <div class="kv-row"><span>报警状态</span><b id="dAlarm">-</b></div>
+          <div class="kv-row"><span>累计老化时长</span><b class="mono" id="dAging">-</b></div>
+          <div class="kv-row"><span>板载日志条数</span><b class="mono" id="dLogs">-</b></div>
+          <div class="kv-row"><span>零点比值 (×10000)</span><b class="mono" id="dZero">-</b></div>
+          <div class="kv-row"><span>灵敏度 (0.1µV/ppm)</span><b class="mono" id="dSpan">-</b></div>
+          <div class="kv-row"><span>故障掩码</span><b class="mono" id="dFault">-</b></div>
+          <div class="kv-row"><span>上次复位原因</span><b class="mono" id="dReset">-</b></div>
+        </div>
+        <div style="margin-top:10px" class="log-box" id="evtLog">等待操作...</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const UUID_SVC  = '7e4a0001-9c2b-4d5e-8a1f-3c6b9e2d0000';
+const UUID_TEL  = '7e4a0002-9c2b-4d5e-8a1f-3c6b9e2d0000';
+const UUID_CTRL = '7e4a0003-9c2b-4d5e-8a1f-3c6b9e2d0000';
+const UUID_HIST = '7e4a0004-9c2b-4d5e-8a1f-3c6b9e2d0000';
+const UUID_DIAG = '7e4a0005-9c2b-4d5e-8a1f-3c6b9e2d0000';
+
+const MEAS_NAMES  = ['BOOT','老化中(<48h)','未校准','已校准有效','超量程!','探头异常','AFE故障','存放短接(监测关闭)'];
+const ALARM_NAMES = ['正常','预警','CO 报警!','已消音','硬件故障','监测关闭'];
+const GAIN_NAMES  = ['35 kΩ (0x15)', '120 kΩ (0x19)', '350 kΩ (0x1D)'];
+const CTRL_STATUS = ['成功','需先双击设备侧键 SW1 授权 30s','参数非法','设备忙','执行失败/硬件异常','当前状态拒绝(例如报警中/超200ppm/已远程消音)'];
+
+let device = null, server = null;
+let chTel = null, chCtrl = null, chHist = null, chDiag = null;
+let isConnected = false;
+let demoTimer = null;
+let freshnessTimer = null;
+let lastTelMs = 0;
+
+/* Separate datasets so live stream, Flash history, and demo NEVER intermix (P0-8, P1-12) */
+let livePoints = [];
+let histPoints = [];
+let demoPoints = [];
+let histSeqSet = new Set();
+let maxSeqSynced = 0;
+
+/* Dynamic alarm thresholds updated from Diagnostics (P2-3) */
+let activePrePpm = 30;
+let activeAlmPpm = 70;
+
+/* Command ACK timeout tracking (P2-4) */
+let pendingCmdTimer = null;
+let pendingCmdId = null;
+
+function logEvt(msg) {
+  const box = document.getElementById('evtLog');
+  const ts = new Date().toTimeString().slice(0, 8);
+  const line = `[${ts}] ${msg}`;
+  box.textContent = (box.textContent === '等待操作...' ? line : line + '\n' + box.textContent).slice(0, 4000);
+}
+
+function checkSecureContext() {
+  const el = document.getElementById('secCtxTag');
+  if (!window.isSecureContext || !navigator.bluetooth) {
+    el.innerHTML = '<span class="tag danger">当前环境不支持 Web Bluetooth（请用 Chrome/Edge 并双击「打开蓝牙仪表盘.bat」通过 127.0.0.1 打开）</span>';
+    document.getElementById('btnConnect').disabled = true;
+  } else {
+    el.innerHTML = '<span class="tag ok">Web Bluetooth 就绪</span>';
+  }
+}
+
+function resetLiveDisplay() {
+  const coEl = document.getElementById('valCo');
+  coEl.innerHTML = '--.- <small style="font-size:15px">ppm</small>';
+  coEl.style.color = 'var(--muted)';
+  document.getElementById('valCoSub').textContent = '未连接（无实时读数）';
+  document.getElementById('valEnv').textContent = '--.-℃ / --%';
+  document.getElementById('valEnvSub').textContent = '充电安全建议窗口 10–35℃';
+  document.getElementById('valBat').textContent = '-.-- V';
+  document.getElementById('valBatSub').textContent = '未连接';
+  document.getElementById('valAfe').textContent = '--- / --- mV';
+  document.getElementById('valAfeSub').textContent = 'VOUT / AFE_VDD · 增益 --';
+  document.getElementById('dMeas').textContent = '-';
+  document.getElementById('dAlarm').textContent = '-';
+  document.getElementById('dFault').textContent = '-';
+  document.getElementById('alarmBanner').style.display = 'none';
+  document.getElementById('staleBanner').style.display = 'none';
+  const armEl = document.getElementById('armBadge');
+  armEl.className = 'tag warn';
+  armEl.textContent = '🔒 需双击设备侧键 SW1 授权 30s';
+}
+
+function setConnectedUi(connected) {
+  isConnected = connected;
+  document.getElementById('btnConnect').disabled = connected || !navigator.bluetooth;
+  document.getElementById('btnDisconnect').disabled = !connected;
+  /* Demo mode strictly mutually exclusive with live BLE connection (P0-8) */
+  document.getElementById('btnDemo').disabled = connected;
+  ['btnSyncTime','btnSelfTest','btnHush','btnSyncLogs','btnStopSync','btnReadDiag',
+   'btnCalZero','btnCalSpan','btnSetGain','btnSetThr','btnFetShortOn','btnFetShortOff','btnCalReset','btnClearLogs'
+  ].forEach(id => { document.getElementById(id).disabled = !connected; });
+  document.getElementById('connPill').textContent = connected ? `已连接 · ${device ? device.name : 'BLE'}` : '未连接';
+}
+
+function cleanupConnection(reason) {
+  clearTimeout(pendingCmdTimer); pendingCmdTimer = null; pendingCmdId = null;
+  clearInterval(freshnessTimer); freshnessTimer = null;
+  chTel = chCtrl = chHist = chDiag = null;
+  server = null;
+  setConnectedUi(false);
+  resetLiveDisplay();
+  if (reason) logEvt(reason);
+}
+
+function decodeFaults(mask) {
+  if (!mask) return '0x00 (无故障)';
+  const names = [];
+  if (mask & 0x01) names.push('LMP_I2C');
+  if (mask & 0x02) names.push('LMP_VERIFY');
+  if (mask & 0x04) names.push('VOUT_LOW');
+  if (mask & 0x08) names.push('VOUT_HIGH');
+  if (mask & 0x10) names.push('SHT40');
+  if (mask & 0x20) names.push('VBAT_LOW');
+  if (mask & 0x40) names.push('ADC');
+  if (mask & 0x80) names.push('FLASH/HW');
+  return `0x${mask.toString(16).padStart(2,'0').toUpperCase()} (${names.join(',')})`;
+}
+
+function renderTelemetry(dv, isDemo = false) {
+  if (dv.byteLength < 20) return;
+  /* Guard: never let demo overwrite real connection */
+  if (isDemo && isConnected) return;
+
+  if (!isDemo) {
+    lastTelMs = Date.now();
+    document.getElementById('staleBanner').style.display = 'none';
+  }
+
+  const uptime  = dv.getUint32(0, true);
+  const coX10   = dv.getInt16(4, true);
+  const tX100   = dv.getInt16(6, true);
+  const rhX100  = dv.getUint16(8, true);
+  const vbatMv  = dv.getUint16(10, true);
+  const voutMv  = dv.getUint16(12, true);
+  const vddMv   = dv.getUint16(14, true);
+  const stByte  = dv.getUint8(16);
+  const flags   = dv.getUint8(17);
+  const fault   = dv.getUint8(18);
+  const vgByte  = dv.getUint8(19);
+
+  const measSt  = stByte & 0x0F;
+  const alarmSt = (stByte >> 4) & 0x0F;
+  const gainIdx = (vgByte >> 4) & 0x0F;
+
+  const coEl = document.getElementById('valCo');
+  if (measSt === 7) {
+    coEl.innerHTML = 'OFF'; coEl.style.color = 'var(--warn)';
+  } else if (coX10 === -32768) {
+    coEl.innerHTML = 'FAULT'; coEl.style.color = 'var(--danger)';
+  } else if (coX10 === 32767) {
+    coEl.innerHTML = 'OVER!'; coEl.style.color = 'var(--danger)';
+  } else {
+    const ppm = (coX10 / 10).toFixed(1);
+    coEl.innerHTML = `${ppm} <small style="font-size:15px">ppm</small>`;
+    coEl.style.color = alarmSt >= 2 ? 'var(--danger)' : (alarmSt === 1 ? 'var(--warn)' : 'var(--ok)');
+  }
+
+  const calDesc = ((flags & 0x10) ? '零点✓ ' : '零点× ') + ((flags & 0x20) ? '量程✓ ' : '量程× ') + ((flags & 0x40) ? '48h老化✓' : '老化中');
+  document.getElementById('valCoSub').textContent = `${isDemo ? '[模拟] ' : ''}${MEAS_NAMES[measSt] || measSt} · ${calDesc}`;
+
+  if (tX100 === -32768 || rhX100 === 65535) {
+    document.getElementById('valEnv').textContent = 'SHT40 故障';
+  } else {
+    document.getElementById('valEnv').textContent = `${(tX100 / 100).toFixed(1)}℃ / ${(rhX100 / 100).toFixed(1)}%`;
+  }
+  document.getElementById('valEnvSub').textContent = (flags & 0x08)
+    ? '⚠️ 当前环境温度超出 10–35℃ 锂电安全充电区间（建议先拔下 USB）'
+    : 'SHT40-AD1B-R3 CRC 正常 · 运行 ' + uptime + ' s';
+
+  const pct = Math.max(0, Math.min(100, Math.round((vbatMv - 3300) * 100 / 850)));
+  document.getElementById('valBat').textContent = `${(vbatMv / 1000).toFixed(2)} V (${pct}%)`;
+  const pwrDesc = (flags & 0x04) ? '已充满 (FULL)' : ((flags & 0x02) ? 'USB 充电中' : ((flags & 0x01) ? 'USB 已接入' : '电池供电'));
+  document.getElementById('valBatSub').textContent = pwrDesc;
+
+  document.getElementById('valAfe').textContent = `${voutMv} / ${vddMv} mV`;
+  document.getElementById('valAfeSub').textContent = `VOUT / AFE_VDD · 增益 ${GAIN_NAMES[gainIdx] || gainIdx}`;
+
+  document.getElementById('dMeas').textContent = MEAS_NAMES[measSt] || measSt;
+  document.getElementById('dAlarm').textContent = ALARM_NAMES[alarmSt] || alarmSt;
+  document.getElementById('dFault').textContent = decodeFaults(fault);
+
+  const armed = (flags & 0x80) !== 0;
+  const armEl = document.getElementById('armBadge');
+  armEl.className = 'tag ' + (armed ? 'ok' : 'warn');
+  armEl.textContent = armed ? '🔓 已物理授权 (CFG ARMED)' : '🔒 需双击设备侧键 SW1 授权 30s';
+
+  const ab = document.getElementById('alarmBanner');
+  if (alarmSt === 2 || alarmSt === 3) {
+    ab.style.display = 'flex';
+    ab.textContent = alarmSt === 2
+      ? '🚨 一氧化碳报警触发！请立即通风并核对认证商品报警器！'
+      : '🔕 报警已临时消音（最多 5 分钟，浓度 ≥ 200 ppm 将自动复响）';
+  } else if (alarmSt === 4) {
+    ab.style.display = 'flex';
+    ab.textContent = '⚠️ 硬件故障：' + decodeFaults(fault) + '（严禁依赖当前读数）';
+  } else if (alarmSt === 5 || measSt === 7) {
+    ab.style.display = 'flex';
+    ab.textContent = '⚠️ 探头存放短接已开启（监测功能已关闭！长按设备侧键 3 秒或点「恢复正常监测」恢复）';
+  } else {
+    ab.style.display = 'none';
+  }
+
+  const pt = {
+    seq: 0,
+    ts: Math.floor(Date.now() / 1000),
+    isUptime: false,
+    co: (coX10 === -32768 || coX10 === 32767) ? null : coX10 / 10,
+    temp: tX100 === -32768 ? null : tX100 / 100,
+    rh: rhX100 === 65535 ? null : rhX100 / 100,
+    vbat: vbatMv / 1000,
+  };
+  const targetArr = isDemo ? demoPoints : livePoints;
+  targetArr.push(pt);
+  if (targetArr.length > 5000) targetArr.shift();
+  drawChart();
+}
+
+function handleDiagView(dv) {
+  if (dv.byteLength < 20) return;
+  const logCnt   = dv.getUint32(0, true);
+  const newSeq   = dv.getUint32(4, true);
+  const ageHx10  = dv.getUint16(8, true);
+  const zeroRat  = dv.getUint16(10, true);
+  const spanUv   = dv.getUint16(12, true);
+  const prePpm   = dv.getUint16(14, true);
+  const almPpm   = dv.getUint16(16, true);
+  const rstReas  = dv.getUint16(18, true);
+
+  activePrePpm = prePpm;
+  activeAlmPpm = almPpm;
+
+  document.getElementById('dLogs').textContent = `${logCnt} 条 (最新 #${newSeq})`;
+  document.getElementById('dAging').textContent = `${(ageHx10 / 10).toFixed(1)} / 48.0 h`;
+  document.getElementById('dZero').textContent = `${zeroRat} (${(zeroRat / 100).toFixed(2)}%)`;
+  document.getElementById('dSpan').textContent = `${spanUv} (${(spanUv / 10).toFixed(1)} µV/ppm)`;
+  document.getElementById('dReset').textContent = `0x${rstReas.toString(16).padStart(4, '0').toUpperCase()}`;
+  document.getElementById('inPrePpm').value = prePpm;
+  document.getElementById('inAlmPpm').value = almPpm;
+  drawChart();
+}
+
+function handleHistoryNotify(ev) {
+  const dv = ev.target.value;
+  if (dv.byteLength < 2) return;
+  const flags = dv.getUint8(0);
+  const cnt   = dv.getUint8(1);
+  if (flags & 0x02) {
+    logEvt('⚠️ 板载 Flash 读取异常，历史同步已中止');
+    return;
+  }
+  for (let i = 0; i < cnt; i++) {
+    const o = 2 + i * 16;
+    if (o + 16 > dv.byteLength) break;
+    const seq   = dv.getUint32(o, true);
+    if (histSeqSet.has(seq)) continue;
+    histSeqSet.add(seq);
+    const tsRaw = dv.getUint32(o + 4, true);
+    const coX10 = dv.getInt16(o + 8, true);
+    const tX100 = dv.getInt16(o + 10, true);
+    const rX100 = dv.getUint16(o + 12, true);
+    const vbMv  = dv.getUint16(o + 14, true);
+    if (seq > maxSeqSynced) maxSeqSynced = seq;
+    histPoints.push({
+      seq,
+      ts: tsRaw & 0x7FFFFFFF,
+      isUptime: (tsRaw & 0x80000000) !== 0,
+      co: (coX10 === -32768 || coX10 === 32767) ? null : coX10 / 10,
+      temp: tX100 === -32768 ? null : tX100 / 100,
+      rh: rX100 === 65535 ? null : rX100 / 100,
+      vbat: vbMv / 1000,
+    });
+  }
+  document.getElementById('datasetSelect').value = 'hist';
+  drawChart();
+  if (flags & 0x01) {
+    logEvt(`Flash 历史同步完成，共 ${histPoints.length} 条去重记录 (最新序号 #${maxSeqSynced})`);
+  }
+}
+
+function getActiveDataset() {
+  if (demoTimer) return demoPoints;
+  return document.getElementById('datasetSelect').value === 'hist' ? histPoints : livePoints;
+}
+
+function drawChart() {
+  const canvas = document.getElementById('trendCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const pts = getActiveDataset();
+  document.getElementById('ptsPill').textContent = `${pts.length} 点`;
+  document.getElementById('btnExportCsv').disabled = pts.length === 0;
+
+  const mode = document.getElementById('chartSeries').value;
+  const vals = pts.map(p => p[mode]).filter(v => v !== null && Number.isFinite(v));
+  if (!vals.length) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('暂无数据点', 24, H / 2);
+    return;
+  }
+
+  let minV = Math.min(...vals), maxV = Math.max(...vals);
+  if (mode === 'co') { minV = 0; maxV = Math.max(activeAlmPpm * 1.15, maxV * 1.15, 50); }
+  else if (maxV - minV < 1) { minV -= 0.5; maxV += 0.5; }
+
+  const padL = 54, padR = 16, padT = 18, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  ctx.strokeStyle = '#1e2c45'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#94a3b8'; ctx.font = '12px monospace';
+  for (let g = 0; g <= 4; g++) {
+    const y = padT + (plotH * g / 4);
+    const v = maxV - (maxV - minV) * g / 4;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(v.toFixed(mode === 'vbat' ? 2 : 1), 6, y + 4);
+  }
+
+  /* Dynamic device thresholds on CO chart (P2-3) */
+  if (mode === 'co') {
+    [[activePrePpm, '#f59e0b'], [activeAlmPpm, '#ef4444']].forEach(([thr, col]) => {
+      if (thr <= maxV) {
+        const y = padT + plotH * (1 - (thr - minV) / (maxV - minV));
+        ctx.save(); ctx.strokeStyle = col; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+
+  const color = mode === 'co' ? '#38bdf8' : (mode === 'temp' ? '#fb923c' : (mode === 'rh' ? '#a78bfa' : '#22c55e'));
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath();
+  let started = false;
+  pts.forEach((p, idx) => {
+    const v = p[mode];
+    if (v === null || !Number.isFinite(v)) { started = false; return; }
+    const x = padL + (pts.length > 1 ? (idx * plotW / (pts.length - 1)) : plotW / 2);
+    const y = padT + plotH * (1 - (v - minV) / (maxV - minV));
+    if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+  });
+  ctx.stroke();
+
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const dsName = demoTimer ? '模拟数据' : (document.getElementById('datasetSelect').value === 'hist' ? '板载历史' : '实时流');
+  document.getElementById('chartStats').textContent =
+    `[${dsName}] ${mode.toUpperCase()} ｜ 最小 ${Math.min(...vals).toFixed(2)} ｜ 平均 ${avg.toFixed(2)} ｜ 峰值 ${Math.max(...vals).toFixed(2)} ｜ 共 ${vals.length} 有效点`;
+}
+
+async function sendCtrl(cmd, payloadBytes = []) {
+  if (!chCtrl) return;
+  const buf = new Uint8Array(1 + payloadBytes.length);
+  buf[0] = cmd;
+  payloadBytes.forEach((b, i) => { buf[1 + i] = b & 0xFF; });
+
+  clearTimeout(pendingCmdTimer);
+  pendingCmdId = cmd;
+  const timeoutMs = (cmd === 0x15) ? 12000 : 5000;
+  pendingCmdTimer = setTimeout(() => {
+    if (pendingCmdId === cmd) {
+      logEvt(`⚠️ 命令 0x${cmd.toString(16).padStart(2,'0')} 未收到设备执行回执（超时 ${timeoutMs/1000}s）`);
+      pendingCmdId = null;
+    }
+  }, timeoutMs);
+
+  await chCtrl.writeValueWithResponse(buf);
+}
+
+async function connectBle() {
+  stopDemo();
+  let dev = null;
+  try {
+    dev = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [UUID_SVC] }, { namePrefix: 'CO-Mon' }],
+      optionalServices: [UUID_SVC],
+    });
+    device = dev;
+    device.addEventListener('gattserverdisconnected', () => cleanupConnection('蓝牙连接已断开'));
+    server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(UUID_SVC);
+    chTel  = await svc.getCharacteristic(UUID_TEL);
+    chCtrl = await svc.getCharacteristic(UUID_CTRL);
+    chHist = await svc.getCharacteristic(UUID_HIST);
+    chDiag = await svc.getCharacteristic(UUID_DIAG);
+
+    await chTel.startNotifications();
+    chTel.addEventListener('characteristicvaluechanged', e => renderTelemetry(e.target.value, false));
+
+    await chCtrl.startNotifications();
+    chCtrl.addEventListener('characteristicvaluechanged', e => {
+      const dv = e.target.value;
+      if (dv.byteLength >= 4) {
+        const cmd = dv.getUint8(0), st = dv.getUint8(1), det = dv.getUint16(2, true);
+        if (pendingCmdId === cmd) { clearTimeout(pendingCmdTimer); pendingCmdId = null; }
+        logEvt(`命令 0x${cmd.toString(16).padStart(2,'0')} -> ${CTRL_STATUS[st] || ('状态 '+st)} (detail=${det})`);
+        if (chDiag) chDiag.readValue().then(handleDiagView).catch(() => {});
+      }
+    });
+
+    await chHist.startNotifications();
+    chHist.addEventListener('characteristicvaluechanged', handleHistoryNotify);
+
+    livePoints = [];
+    document.getElementById('datasetSelect').value = 'live';
+    setConnectedUi(true);
+    logEvt(`已连接到 ${device.name}`);
+
+    renderTelemetry(await chTel.readValue(), false);
+    handleDiagView(await chDiag.readValue());
+
+    freshnessTimer = setInterval(() => {
+      if (isConnected && lastTelMs > 0 && (Date.now() - lastTelMs) > 10000) {
+        document.getElementById('staleBanner').style.display = 'flex';
+      }
+    }, 2000);
+
+    const nowS = Math.floor(Date.now() / 1000);
+    await sendCtrl(0x03, [nowS & 0xFF, (nowS >> 8) & 0xFF, (nowS >> 16) & 0xFF, (nowS >>> 24) & 0xFF]);
+  } catch (err) {
+    /* Roll back any half-open GATT session cleanly (P1-11) */
+    if (dev && dev.gatt && dev.gatt.connected) {
+      try { dev.gatt.disconnect(); } catch {}
+    }
+    cleanupConnection('连接失败: ' + err.message);
+  }
+}
+
+function stopDemo() {
+  if (demoTimer) {
+    clearInterval(demoTimer);
+    demoTimer = null;
+    document.getElementById('demoBanner').style.display = 'none';
+    if (!isConnected) {
+      document.getElementById('connPill').textContent = '未连接';
+      resetLiveDisplay();
+    }
+    drawChart();
+  }
+}
+
+function startDemo() {
+  if (isConnected) return; /* Strictly mutually exclusive with live BLE (P0-8) */
+  if (demoTimer) { stopDemo(); return; }
+  demoPoints = [];
+  let t = 0;
+  document.getElementById('demoBanner').style.display = 'flex';
+  document.getElementById('connPill').textContent = '🧪 离线模拟演示中';
+  logEvt('已开启模拟演示模式（无真实硬件连接）');
+  const step = () => {
+    if (isConnected) { stopDemo(); return; }
+    t++;
+    const buf = new ArrayBuffer(20);
+    const dv = new DataView(buf);
+    const simPpm = Math.max(0, Math.round((8 + 6 * Math.sin(t / 5) + (t > 12 ? 32 : 0)) * 10));
+    dv.setUint32(0, t * 2, true);
+    dv.setInt16(4, simPpm, true);
+    dv.setInt16(6, 1840 + Math.round(30 * Math.sin(t / 10)), true);
+    dv.setUint16(8, 5420, true);
+    dv.setUint16(10, 3910 - t, true);
+    dv.setUint16(12, 600 + Math.round(simPpm * 0.077), true);
+    dv.setUint16(14, 3001, true);
+    const alm = simPpm >= activePrePpm * 10 ? 1 : 0;
+    dv.setUint8(16, 3 | (alm << 4));
+    dv.setUint8(17, 0x70);
+    dv.setUint8(18, 0);
+    dv.setUint8(19, 1 | (2 << 4));
+    renderTelemetry(dv, true);
+  };
+  step();
+  demoTimer = setInterval(step, 1000);
+}
+
+function exportCsv() {
+  const pts = getActiveDataset();
+  const dsTag = demoTimer ? 'demo' : document.getElementById('datasetSelect').value;
+  const rows = ['seq,time_domain,timestamp,co_ppm,temp_c,rh_pct,vbat_v'];
+  pts.forEach(p => {
+    const domain = p.isUptime ? 'uptime_s' : 'utc_iso';
+    const tStr = p.isUptime ? String(p.ts) : new Date(p.ts * 1000).toISOString();
+    rows.push(`${p.seq},${domain},${tStr},${p.co ?? ''},${p.temp ?? ''},${p.rh ?? ''},${p.vbat.toFixed(3)}`);
+  });
+  const blob = new Blob(['\uFEFF' + rows.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `co_monitor_${dsTag}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+document.getElementById('btnConnect').onclick = connectBle;
+document.getElementById('btnDisconnect').onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); };
+document.getElementById('btnDemo').onclick = startDemo;
+document.getElementById('datasetSelect').onchange = drawChart;
+document.getElementById('chartSeries').onchange = drawChart;
+document.getElementById('btnExportCsv').onclick = exportCsv;
+document.getElementById('btnClearChart').onclick = () => {
+  if (demoTimer) demoPoints = [];
+  else if (document.getElementById('datasetSelect').value === 'hist') { histPoints = []; histSeqSet.clear(); maxSeqSynced = 0; }
+  else livePoints = [];
+  drawChart();
+};
+
+document.getElementById('btnSyncTime').onclick = () => {
+  const s = Math.floor(Date.now() / 1000);
+  sendCtrl(0x03, [s & 0xFF, (s >> 8) & 0xFF, (s >> 16) & 0xFF, (s >>> 24) & 0xFF]).catch(e => logEvt(e.message));
+};
+document.getElementById('btnSelfTest').onclick = () => sendCtrl(0x01).catch(e => logEvt(e.message));
+document.getElementById('btnHush').onclick = () => sendCtrl(0x02).catch(e => logEvt(e.message));
+document.getElementById('btnSyncLogs').onclick = () => {
+  histPoints = []; histSeqSet.clear(); maxSeqSynced = 0;
+  document.getElementById('datasetSelect').value = 'hist';
+  sendCtrl(0x04, [1, 0, 0, 0]).then(() => logEvt('开始同步 Flash 历史记录...')).catch(e => logEvt(e.message));
+};
+document.getElementById('btnStopSync').onclick = () => sendCtrl(0x05).catch(e => logEvt(e.message));
+document.getElementById('btnReadDiag').onclick = () => chDiag && chDiag.readValue().then(handleDiagView).catch(e => logEvt(e.message));
+
+document.getElementById('btnCalZero').onclick = () => sendCtrl(0x10).catch(e => logEvt(e.message));
+document.getElementById('btnCalSpan').onclick = () => {
+  const ppmX10 = Math.round(Number(document.getElementById('inSpanPpm').value) * 10);
+  sendCtrl(0x11, [ppmX10 & 0xFF, (ppmX10 >> 8) & 0xFF]).catch(e => logEvt(e.message));
+};
+document.getElementById('btnSetGain').onclick = () => {
+  const g = Number(document.getElementById('selGain').value);
+  sendCtrl(0x13, [g]).catch(e => logEvt(e.message));
+};
+document.getElementById('btnSetThr').onclick = () => {
+  const pre = Number(document.getElementById('inPrePpm').value);
+  const alm = Number(document.getElementById('inAlmPpm').value);
+  sendCtrl(0x14, [pre & 0xFF, (pre >> 8) & 0xFF, alm & 0xFF, (alm >> 8) & 0xFF]).catch(e => logEvt(e.message));
+};
+document.getElementById('btnFetShortOn').onclick = () => sendCtrl(0x16, [1]).catch(e => logEvt(e.message));
+document.getElementById('btnFetShortOff').onclick = () => sendCtrl(0x16, [0]).catch(e => logEvt(e.message));
+document.getElementById('btnCalReset').onclick = () => { if (confirm('确认恢复默认零点与量程校准参数？')) sendCtrl(0x12).catch(e => logEvt(e.message)); };
+document.getElementById('btnClearLogs').onclick = () => { if (confirm('确认清空板载 224 KB Flash 历史日志？')) sendCtrl(0x15).catch(e => logEvt(e.message)); };
+
+checkSecureContext();
+</script>
+</body>
+</html>

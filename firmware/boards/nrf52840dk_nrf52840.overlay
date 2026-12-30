@@ -23,7 +23,7 @@
 		/delete-property/ zephyr,bt-mon-uart;
 		/delete-property/ zephyr,bt-c2h-uart;
 		/delete-property/ zephyr,ieee802154;
-		zephyr,code-partition = &code_partition;
+		zephyr,code-partition = &slot0_partition;
 	};
 
 	/* Remove inherited nRF52840 DK demo nodes */
@@ -232,8 +232,10 @@
 };
 
 /*
- * Explicit 1 MB Flash layout for direct SWD (J-Link V9) flashing at 0x00000000:
- *   0x00000000 - 0x000C0000 (768 KB): Application firmware (code_partition)
+ * Explicit 1 MB Flash layout with MCUboot + Dual-Slot BLE OTA DFU:
+ *   0x00000000 - 0x0000C000 ( 48 KB): MCUboot bootloader (swap-using-move + auto-rollback)
+ *   0x0000C000 - 0x00066000 (360 KB): Active application (slot0_partition)
+ *   0x00066000 - 0x000C0000 (360 KB): BLE OTA staging slot (slot1_partition)
  *   0x000C0000 - 0x000F8000 (224 KB): Wear-leveled circular history log (56 x 4 KB pages)
  *   0x000F8000 - 0x00100000 ( 32 KB): NVS calibration, thresholds & aging counter
  */
@@ -245,9 +247,19 @@
 		#address-cells = <1>;
 		#size-cells = <1>;
 
-		code_partition: partition@0 {
-			label = "code_partition";
-			reg = <0x00000000 0x000c0000>;
+		boot_partition: partition@0 {
+			label = "mcuboot";
+			reg = <0x00000000 0x0000c000>;
+		};
+
+		slot0_partition: partition@c000 {
+			label = "image-0";
+			reg = <0x0000c000 0x0005a000>;
+		};
+
+		slot1_partition: partition@66000 {
+			label = "image-1";
+			reg = <0x00066000 0x0005a000>;
 		};
 
 		log_partition: partition@c0000 {

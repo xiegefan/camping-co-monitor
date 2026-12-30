@@ -5,6 +5,7 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/gatt.h>
+#include <zephyr/bluetooth/hci.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -38,8 +39,11 @@ static bool g_tel_notify_en;
 static bool g_ctrl_notify_en;
 static bool g_hist_notify_en;
 
+static bool g_bt_enabled;
 static bool g_adv_active;
 static bool g_adv_fast;
+static bool g_adv_restart_needed;
+static uint8_t g_adv_retry_count;
 static int64_t g_last_adv_upd_ms;
 static uint8_t g_last_adv_state_byte;
 
@@ -52,7 +56,14 @@ static struct log_read_cursor g_hist_cursor;
 static bool g_sync_active;
 
 static struct k_work_delayable g_adv_slow_work;
-static struct k_work g_adv_restart_work;
+static struct k_work_delayable g_adv_restart_work;
+
+/* Screen-driven only. Keep controller requests off the sampling/alarm thread. */
+#define RSSI_REFRESH_MS 2000LL
+static struct k_work g_rssi_work;
+static int64_t g_rssi_next_ms;
+static int64_t g_rssi_expire_ms;
+static uint8_t g_signal_bars;
 
 /* Safe reference-counted connection getter (prevents use-after-unref on disconnect, P0-5) */
 static struct bt_conn *ble_get_conn_ref(bool *notify_flag_ptr)
@@ -195,14 +206,14 @@ void ble_svc_send_ctrl_result(uint8_t cmd, uint8_t status, uint16_t detail)
 	bt_conn_unref(c);
 }
 
-static void start_adv_internal(bool fast)
+static int start_adv_internal(bool fast)
 {
 	uint8_t mfg_copy[10];
 
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	if (g_conn != NULL) {
 		k_mutex_unlock(&g_ble_mutex);
-		return;
+		return 0;
 	}
 	memcpy(mfg_copy, g_mfg_data, sizeof(mfg_copy));
 	k_mutex_unlock(&g_ble_mutex);
@@ -226,37 +237,68 @@ static void start_adv_internal(bool fast)
 
 	int err = bt_le_adv_start(&param, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
 
+	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	if (err != 0 && err != -EALREADY) {
 		LOG_WRN("BLE adv start failed (%d)", err);
 		g_adv_active = false;
 	} else {
 		g_adv_active = true;
 		g_adv_fast = fast;
+		g_adv_restart_needed = false;
+		g_adv_retry_count = 0U;
 		g_last_adv_upd_ms = k_uptime_get();
-		if (fast) {
-			k_work_reschedule(&g_adv_slow_work, K_SECONDS(60));
-		}
+		err = 0;
 	}
+	k_mutex_unlock(&g_ble_mutex);
+
+	if (err == 0 && fast) {
+		k_work_reschedule(&g_adv_slow_work, K_SECONDS(60));
+	}
+	return err;
 }
 
 static void adv_slow_work_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
 	if (!ble_svc_is_connected() && g_adv_fast) {
-		start_adv_internal(false);
+		if (start_adv_internal(false) != 0) {
+			k_mutex_lock(&g_ble_mutex, K_FOREVER);
+			g_adv_restart_needed = true;
+			k_mutex_unlock(&g_ble_mutex);
+			k_work_reschedule(&g_adv_restart_work, K_MSEC(500));
+		}
 	}
 }
 
 static void adv_restart_work_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
-	start_adv_internal(false);
+	if (ble_svc_is_connected()) {
+		return;
+	}
+	if (start_adv_internal(false) != 0) {
+		k_mutex_lock(&g_ble_mutex, K_FOREVER);
+		g_adv_restart_needed = true;
+		uint8_t tries = g_adv_retry_count;
+		if (g_adv_retry_count < 10U) {
+			g_adv_retry_count++;
+		}
+		k_mutex_unlock(&g_ble_mutex);
+
+		uint32_t delay_ms = (tries < 3U) ? 250U : ((tries < 6U) ? 500U : 1000U);
+		k_work_reschedule(&g_adv_restart_work, K_MSEC(delay_ms));
+	}
 }
 
 static void connected(struct bt_conn *conn, uint8_t err)
 {
 	if (err != 0U) {
 		LOG_WRN("BLE connect failed (err %u)", err);
+		k_mutex_lock(&g_ble_mutex, K_FOREVER);
+		g_adv_active = false;
+		g_adv_restart_needed = true;
+		k_mutex_unlock(&g_ble_mutex);
+		k_work_reschedule(&g_adv_restart_work, K_MSEC(250));
 		return;
 	}
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
@@ -264,12 +306,16 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		bt_conn_unref(g_conn);
 	}
 	g_conn = bt_conn_ref(conn);
+	g_signal_bars = 0U;
+	g_rssi_next_ms = 0;
 	g_adv_active = false;
+	g_adv_restart_needed = false;
 	g_sync_active = false;
 	g_hist_cursor.active = false;
 	k_mutex_unlock(&g_ble_mutex);
 
 	k_work_cancel_delayable(&g_adv_slow_work);
+	k_work_cancel_delayable(&g_adv_restart_work);
 	LOG_INF("BLE connected (MTU=%u)", bt_gatt_get_mtu(conn));
 }
 
@@ -283,24 +329,109 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	old_conn = g_conn;
 	g_conn = NULL;
+	g_signal_bars = 0U;
 	g_tel_notify_en = false;
 	g_ctrl_notify_en = false;
 	g_hist_notify_en = false;
 	g_sync_active = false;
 	g_hist_cursor.active = false;
+	g_adv_active = false;
+	g_adv_restart_needed = true;
+	g_adv_retry_count = 0U;
 	k_mutex_unlock(&g_ble_mutex);
 
 	if (old_conn) {
 		bt_conn_unref(old_conn);
 	}
 	k_work_cancel_delayable(&g_hist_work);
-	k_work_submit(&g_adv_restart_work);
+	/* Fallback schedule; .recycled fires immediately once conn refcount hits 0 */
+	k_work_reschedule(&g_adv_restart_work, K_MSEC(300));
+}
+
+static void recycled(void)
+{
+	k_mutex_lock(&g_ble_mutex, K_FOREVER);
+	bool need = g_adv_restart_needed && (g_conn == NULL);
+	k_mutex_unlock(&g_ble_mutex);
+
+	if (need) {
+		k_work_reschedule(&g_adv_restart_work, K_NO_WAIT);
+	}
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {
 	.connected = connected,
 	.disconnected = disconnected,
+	.recycled = recycled,
 };
+
+static uint8_t read_signal_bars(struct bt_conn *conn)
+{
+	uint16_t handle;
+	struct net_buf *rsp = NULL;
+	uint8_t bars = 0U;
+
+	if (bt_hci_get_conn_handle(conn, &handle) != 0) {
+		return 0U;
+	}
+	struct net_buf *cmd = bt_hci_cmd_alloc(K_NO_WAIT);
+	if (!cmd) {
+		return 0U;
+	}
+	struct bt_hci_cp_read_rssi *cp = net_buf_add(cmd, sizeof(*cp));
+	cp->handle = sys_cpu_to_le16(handle);
+	if (bt_hci_cmd_send_sync(BT_HCI_OP_READ_RSSI, cmd, &rsp) != 0) {
+		return 0U;
+	}
+	if (rsp->len >= sizeof(struct bt_hci_rp_read_rssi)) {
+		const struct bt_hci_rp_read_rssi *rp = (const void *)rsp->data;
+
+		/* Ignore unavailable (127) and out-of-range LE RSSI values. */
+		if (!rp->status && sys_le16_to_cpu(rp->handle) == handle &&
+		    rp->rssi >= -127 && rp->rssi <= 20) {
+			bars = rp->rssi >= -60 ? 3U : (rp->rssi >= -80 ? 2U : 1U);
+		}
+	}
+	net_buf_unref(rsp);
+	return bars;
+}
+
+static void rssi_work_handler(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	struct bt_conn *conn = ble_get_conn_ref(NULL);
+
+	if (conn) {
+		uint8_t bars = read_signal_bars(conn);
+
+		k_mutex_lock(&g_ble_mutex, K_FOREVER);
+		if (conn == g_conn) {
+			g_signal_bars = bars;
+			g_rssi_expire_ms = k_uptime_get() + 2 * RSSI_REFRESH_MS;
+		}
+		k_mutex_unlock(&g_ble_mutex);
+		bt_conn_unref(conn);
+	}
+}
+
+uint8_t ble_svc_signal_bars(void)
+{
+	int64_t now = k_uptime_get();
+
+	k_mutex_lock(&g_ble_mutex, K_FOREVER);
+	bool refresh = g_conn && now >= g_rssi_next_ms;
+	/* A new wake after a long sleep should not show stale strength. */
+	uint8_t bars = now < g_rssi_expire_ms ? g_signal_bars : 0U;
+	if (refresh) {
+		g_rssi_next_ms = now + RSSI_REFRESH_MS;
+	}
+	k_mutex_unlock(&g_ble_mutex);
+
+	if (refresh) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
+	}
+	return bars;
+}
 
 /*
  * O(1)-per-record cursor streamer on dedicated low-priority workqueue (P1-5).
@@ -405,8 +536,9 @@ int ble_svc_init(ble_ctrl_enqueue_cb_t enqueue_cb, uint16_t reset_reason)
 	k_work_queue_start(&g_hist_wq, g_hist_wq_stack, K_THREAD_STACK_SIZEOF(g_hist_wq_stack),
 			   K_LOWEST_APPLICATION_THREAD_PRIO, NULL);
 	k_work_init_delayable(&g_hist_work, hist_work_handler);
+	k_work_init(&g_rssi_work, rssi_work_handler);
 	k_work_init_delayable(&g_adv_slow_work, adv_slow_work_handler);
-	k_work_init(&g_adv_restart_work, adv_restart_work_handler);
+	k_work_init_delayable(&g_adv_restart_work, adv_restart_work_handler);
 
 	int err = bt_enable(NULL);
 
@@ -414,8 +546,13 @@ int ble_svc_init(ble_ctrl_enqueue_cb_t enqueue_cb, uint16_t reset_reason)
 		LOG_ERR("Bluetooth init failed (%d)", err);
 		return err;
 	}
+	g_bt_enabled = true;
 
-	start_adv_internal(true);
+	err = start_adv_internal(true);
+	if (err != 0) {
+		LOG_ERR("Initial BLE adv failed (%d)", err);
+		return err;
+	}
 	LOG_INF("BLE peripheral active as '%s'", CONFIG_BT_DEVICE_NAME);
 	return 0;
 }
@@ -428,10 +565,23 @@ bool ble_svc_is_connected(void)
 	return conn;
 }
 
+bool ble_svc_is_healthy(void)
+{
+	k_mutex_lock(&g_ble_mutex, K_FOREVER);
+	bool ok = g_bt_enabled && (g_conn != NULL || g_adv_active);
+	k_mutex_unlock(&g_ble_mutex);
+	return ok;
+}
+
 void ble_svc_boost_advertising(void)
 {
 	if (!ble_svc_is_connected()) {
-		start_adv_internal(true);
+		if (start_adv_internal(true) != 0) {
+			k_mutex_lock(&g_ble_mutex, K_FOREVER);
+			g_adv_restart_needed = true;
+			k_mutex_unlock(&g_ble_mutex);
+			k_work_reschedule(&g_adv_restart_work, K_MSEC(250));
+		}
 	}
 }
 
@@ -509,6 +659,9 @@ void ble_svc_update(const struct co_telemetry *tel, const struct co_cal_config *
 				g_last_adv_state_byte = tel_buf[16];
 			}
 		}
+	} else if (g_bt_enabled) {
+		/* Self-heal if advertising was ever dropped after disconnect */
+		k_work_schedule(&g_adv_restart_work, K_MSEC(500));
 	}
 }
 

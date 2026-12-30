@@ -12,6 +12,16 @@
 #include <string.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#if defined(CONFIG_BOOTLOADER_MCUBOOT)
+#include <zephyr/dfu/mcuboot.h>
+#include <zephyr/sys/reboot.h>
+#endif
+#if defined(CONFIG_MCUMGR_MGMT_NOTIFICATION_HOOKS)
+#include <zephyr/mgmt/mcumgr/mgmt/callbacks.h>
+#include <zephyr/mgmt/mcumgr/mgmt/mgmt_defines.h>
+#include <zephyr/mgmt/mcumgr/grp/os_mgmt/os_mgmt.h>
+#define CO_IMG_MGMT_ID_STATE 0U /* Standard MCUmgr IMG group state command ID */
+#endif
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/drivers/watchdog.h>
@@ -35,6 +45,10 @@ LOG_MODULE_REGISTER(co_monitor, LOG_LEVEL_INF);
 #define LOG_INTERVAL_MS         60000LL
 #define AGING_SAVE_INTERVAL_S   1800UL
 #define CFG_ARM_WINDOW_MS       30000LL
+#define DFU_ARM_WINDOW_MS       120000LL
+#define OTA_CONFIRM_UPTIME_MS   10000LL
+#define OTA_CONFIRM_CYCLES      5U
+#define OTA_ROLLBACK_DEADLINE_MS 30000LL
 #define WDT_TIMEOUT_MS          10000U
 
 static const struct gpio_dt_spec g_btn = GPIO_DT_SPEC_GET(ZEPHYR_USER_NODE, btn_wake_gpios);
@@ -47,6 +61,89 @@ static int64_t g_arm_until_ms;
 static int64_t g_unix_offset_s;
 static bool g_wall_synced;
 static bool g_clear_notify_pending;
+
+#if defined(CONFIG_MCUMGR_MGMT_NOTIFICATION_HOOKS)
+static K_MUTEX_DEFINE(g_dfu_gate_mutex);
+static int64_t g_dfu_arm_until_ms;
+static bool g_dfu_hazard_lock;
+static struct mgmt_callback g_smp_cmd_cb;
+
+static void dfu_gate_arm(int64_t duration_ms)
+{
+	k_mutex_lock(&g_dfu_gate_mutex, K_FOREVER);
+	int64_t target = k_uptime_get() + duration_ms;
+	if (target > g_dfu_arm_until_ms) {
+		g_dfu_arm_until_ms = target;
+	}
+	k_mutex_unlock(&g_dfu_gate_mutex);
+}
+
+static void dfu_gate_set_hazard(bool hazard)
+{
+	k_mutex_lock(&g_dfu_gate_mutex, K_FOREVER);
+	g_dfu_hazard_lock = hazard;
+	k_mutex_unlock(&g_dfu_gate_mutex);
+}
+
+/*
+ * Physical-button authorization gate for all BLE MCUmgr SMP operations:
+ *  - Allows safe read-only discovery (Echo, MCUmgr Params, Image State Read).
+ *  - Blocks all mutating ops (Upload, State Write, Erase, OS Reset) unless
+ *    user physically double-clicked SW1 AND no CO hazard is active.
+ *  - Auto-extends DFU window while active chunks/ops arrive so OTA never expires mid-transfer.
+ */
+static enum mgmt_cb_return smp_cmd_gate_cb(uint32_t event, enum mgmt_cb_return prev_status,
+					   int32_t *rc, uint16_t *group, bool *abort_more,
+					   void *data, size_t data_size)
+{
+	ARG_UNUSED(prev_status);
+	ARG_UNUSED(group);
+	ARG_UNUSED(abort_more);
+
+	if (event != MGMT_EVT_OP_CMD_RECV || data == NULL ||
+	    data_size < sizeof(struct mgmt_evt_op_cmd_arg)) {
+		return MGMT_CB_OK;
+	}
+
+	const struct mgmt_evt_op_cmd_arg *arg = (const struct mgmt_evt_op_cmd_arg *)data;
+
+	/* Allow read-only inspection so nRF Device Manager can display slots/version */
+	if (arg->group == MGMT_GROUP_ID_OS &&
+	    (arg->id == OS_MGMT_ID_ECHO || arg->id == OS_MGMT_ID_MCUMGR_PARAMS)) {
+		return MGMT_CB_OK;
+	}
+	if (arg->group == MGMT_GROUP_ID_IMAGE &&
+	    arg->id == CO_IMG_MGMT_ID_STATE && arg->op == MGMT_OP_READ) {
+		return MGMT_CB_OK;
+	}
+
+	int64_t now = k_uptime_get();
+	bool hazard;
+	bool armed;
+
+	k_mutex_lock(&g_dfu_gate_mutex, K_FOREVER);
+	hazard = g_dfu_hazard_lock;
+	armed = (now < g_dfu_arm_until_ms);
+	if (!hazard && armed) {
+		g_dfu_arm_until_ms = now + DFU_ARM_WINDOW_MS;
+	}
+	k_mutex_unlock(&g_dfu_gate_mutex);
+
+	if (hazard) {
+		LOG_WRN("Rejected SMP cmd (grp=%u id=%u): CO hazard active", arg->group, arg->id);
+		*rc = MGMT_ERR_EBUSY;
+		return MGMT_CB_ERROR_RC;
+	}
+	if (!armed) {
+		LOG_WRN("Rejected SMP cmd (grp=%u id=%u): double-press SW1 to authorize DFU",
+			arg->group, arg->id);
+		*rc = MGMT_ERR_EACCESSDENIED;
+		return MGMT_CB_ERROR_RC;
+	}
+
+	return MGMT_CB_OK;
+}
+#endif
 
 /* Serialized BLE control queue -> main loop (P0-6) */
 K_MSGQ_DEFINE(g_ctrl_msgq, sizeof(struct ble_ctrl_req), 4, 4);
@@ -206,6 +303,13 @@ static uint8_t execute_ble_ctrl_in_main(const struct ble_ctrl_req *req, uint16_t
 		if (!is_cfg_armed()) {
 			return CTRL_ERR_NEED_ARM;
 		}
+		/* Never absorb conditioning drift or hazardous/elevated CO into zero baseline */
+		if (is_hazardous_state() ||
+		    g_cfg.aging_seconds < CO_MON_AGING_TARGET_S ||
+		    g_tel.co_raw_ppm_x10 == CO_PPM_X10_INVALID ||
+		    g_tel.co_raw_ppm_x10 >= 150) {
+			return CTRL_ERR_REJECTED;
+		}
 		uint16_t ratio = 0U;
 		if (sensors_capture_zero_ratio(&ratio) != 0) {
 			return CTRL_ERR_FAULT;
@@ -213,12 +317,14 @@ static uint8_t execute_ble_ctrl_in_main(const struct ble_ctrl_req *req, uint16_t
 		struct co_cal_config next = g_cfg;
 		next.zero_ratio_x10000 = ratio;
 		next.cal_flags |= 0x01U;
-		/* Zero recalibration invalidates prior span until re-verified (P1-6) */
+		/* Zero recalibration invalidates prior span -> explicitly restore nominal Winsen span */
 		next.cal_flags &= (uint8_t)~0x02U;
+		next.span_uv_per_ppm_x10 = lmp91000_default_span_uv_per_ppm_x10((enum lmp_gain_idx)next.gain_idx);
 		if (storage_save_config(&next) != 0) {
 			return CTRL_ERR_FAULT;
 		}
 		g_cfg = next;
+		sensors_reset_filter();
 		*detail_out = ratio;
 		return CTRL_OK;
 	}
@@ -242,6 +348,7 @@ static uint8_t execute_ble_ctrl_in_main(const struct ble_ctrl_req *req, uint16_t
 			return CTRL_ERR_FAULT;
 		}
 		g_cfg = next;
+		sensors_reset_filter();
 		*detail_out = span;
 		return CTRL_OK;
 	}
@@ -269,6 +376,7 @@ static uint8_t execute_ble_ctrl_in_main(const struct ble_ctrl_req *req, uint16_t
 			return CTRL_ERR_FAULT;
 		}
 		g_cfg = next;
+		sensors_reset_filter();
 		return CTRL_OK;
 	}
 
@@ -371,7 +479,7 @@ int main(void)
 	bool storage_ok = (storage_init(&g_cfg) == 0);
 	(void)oled_ui_init();
 	bool alarm_ok = (alarm_init() == 0);
-	(void)sensors_init(&g_cfg);
+	bool sensors_ok = (sensors_init(&g_cfg) == 0);
 
 	k_work_init_delayable(&g_btn_poll_work, btn_poll_handler);
 	k_work_init_delayable(&g_btn_short_commit_work, btn_short_commit_handler);
@@ -380,10 +488,17 @@ int main(void)
 	gpio_init_callback(&g_btn_cb, btn_isr, BIT(g_btn.pin));
 	gpio_add_callback(g_btn.port, &g_btn_cb);
 
-	(void)ble_svc_init(enqueue_ble_ctrl, (uint16_t)(reset_cause & 0xFFFFU));
+#if defined(CONFIG_MCUMGR_MGMT_NOTIFICATION_HOOKS)
+	g_smp_cmd_cb.callback = smp_cmd_gate_cb;
+	g_smp_cmd_cb.event_id = MGMT_EVT_OP_CMD_RECV;
+	mgmt_callback_register(&g_smp_cmd_cb);
+#endif
+
+	bool ble_ok = (ble_svc_init(enqueue_ble_ctrl, (uint16_t)(reset_cause & 0xFFFFU)) == 0);
 
 	const struct device *wdt = DEVICE_DT_GET(DT_ALIAS(watchdog0));
 	int wdt_chan = -1;
+	bool wdt_ok = false;
 
 	if (device_is_ready(wdt)) {
 		struct wdt_timeout_cfg wcfg = {
@@ -393,7 +508,7 @@ int main(void)
 		};
 		wdt_chan = wdt_install_timeout(wdt, &wcfg);
 		if (wdt_chan >= 0) {
-			(void)wdt_setup(wdt, WDT_OPT_PAUSE_HALTED_BY_DBG);
+			wdt_ok = (wdt_setup(wdt, WDT_OPT_PAUSE_HALTED_BY_DBG) == 0);
 		}
 	}
 
@@ -402,6 +517,10 @@ int main(void)
 	int64_t last_log_ms = 0;
 	uint32_t last_aging_uptime_s = 0U;
 	uint32_t aging_unsaved_s = 0U;
+#if defined(CONFIG_BOOTLOADER_MCUBOOT)
+	bool img_confirmed = boot_is_img_confirmed();
+	uint32_t healthy_cycles = 0U;
+#endif
 
 	while (1) {
 		/* 1. Process physical button events */
@@ -423,10 +542,13 @@ int main(void)
 			}
 		} else if (ev & BTN_EVT_DOUBLE) {
 			g_arm_until_ms = k_uptime_get() + CFG_ARM_WINDOW_MS;
+#if defined(CONFIG_MCUMGR_MGMT_NOTIFICATION_HOOKS)
+			dfu_gate_arm(DFU_ARM_WINDOW_MS);
+#endif
 			ble_svc_boost_advertising();
 			oled_ui_wake(30000U);
 			alarm_beep_short(g_tel.vbat_mv, (g_tel.flags & FLAG_VBUS_PRESENT) != 0U, 50U);
-			LOG_INF("Physical ARM window active for 30 s + BLE fast adv");
+			LOG_INF("Physical ARM window active (CFG 30s / DFU 120s) + BLE fast adv");
 		} else if (ev & BTN_EVT_SHORT) {
 			if (alarm_get_state() == ALARM_STATE_ALARM) {
 				(void)alarm_request_hush(false);
@@ -492,6 +614,9 @@ int main(void)
 		/* 6. Update monotonic alarm state machine */
 		bool ble_conn = ble_svc_is_connected();
 		bool alarm_changed = alarm_update(&g_cfg, &g_tel, ble_conn);
+#if defined(CONFIG_MCUMGR_MGMT_NOTIFICATION_HOOKS)
+		dfu_gate_set_hazard(is_hazardous_state());
+#endif
 
 		/* 7. Append circular flash log (skip while clearing) */
 		int64_t now_ms = k_uptime_get();
@@ -518,9 +643,45 @@ int main(void)
 		oled_ui_tick(&g_tel, &g_cfg, ble_conn, storage_log_get_count());
 
 		/* 10. Feed hardware watchdog after healthy cycle completion */
-		if (wdt_chan >= 0) {
-			(void)wdt_feed(wdt, wdt_chan);
+		bool wdt_fed = false;
+		if (wdt_ok && wdt_chan >= 0) {
+			wdt_fed = (wdt_feed(wdt, wdt_chan) == 0);
 		}
+
+#if defined(CONFIG_BOOTLOADER_MCUBOOT)
+		/*
+		 * Sealed-enclosure rollback protection:
+		 * Confirm a trial OTA image ONLY after sustained healthy operation (>=10s & >=5
+		 * consecutive healthy cycles) with BLE, WDT, storage, alarm, and AFE all verified.
+		 * If a trial image fails to reach health within 30 s, reboot unconfirmed -> rollback!
+		 */
+		if (!img_confirmed) {
+			bool cycle_ok = storage_ok && alarm_ok && sensors_ok && ble_ok &&
+					wdt_fed && ble_svc_is_healthy() &&
+					(g_tel.meas_state != MEAS_STATE_AFE_FAULT);
+			if (cycle_ok) {
+				healthy_cycles++;
+			} else {
+				healthy_cycles = 0U;
+			}
+
+			int64_t up_ms = k_uptime_get();
+			if (healthy_cycles >= OTA_CONFIRM_CYCLES && up_ms >= OTA_CONFIRM_UPTIME_MS) {
+				int cerr = boot_write_img_confirmed();
+				if (cerr == 0) {
+					img_confirmed = true;
+					LOG_INF("MCUboot trial image verified healthy -> confirmed permanent");
+				} else {
+					LOG_ERR("MCUboot image confirm failed (%d)", cerr);
+				}
+			} else if (up_ms >= OTA_ROLLBACK_DEADLINE_MS) {
+				LOG_ERR("Trial OTA failed health gate (ble=%d adv=%d stg=%d alm=%d wdt=%d sns=%d) -> rolling back!",
+					ble_ok, ble_svc_is_healthy(), storage_ok, alarm_ok, wdt_fed, sensors_ok);
+				k_msleep(100);
+				sys_reboot(SYS_REBOOT_COLD);
+			}
+		}
+#endif
 
 		uint32_t sleep_ms;
 		if (storage_log_clear_is_busy()) {

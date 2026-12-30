@@ -123,8 +123,8 @@ static int saadc_read_vbat_mv(uint16_t *vbat_mv_out)
 {
 	/* Enable switched 100k/100k divider via Q3->Q2 */
 	gpio_pin_set_dt(&g_vbat_en, 1);
-	/* Allow C15 (100nF) + 50k Thevenin to settle (> 5 ms ~ 1 RC; wait 8 ms for <0.1% error) */
-	k_msleep(8);
+	/* C15 (100nF) + 50k Thevenin -> tau = 5 ms; wait 35 ms (7*tau) for <0.1% settling error */
+	k_msleep(35);
 
 	int64_t sum_uv = 0;
 	int err = 0;
@@ -364,10 +364,15 @@ void sensors_sample(const struct co_cal_config *cfg, bool force_slow,
 		g_sample_fresh = false;
 	} else {
 		g_sample_fresh = true;
-		/* Ratiometric zero referenced directly to live AFE_VDD */
+		/* Ratiometric zero referenced directly to live AFE_VDD.
+		 * Enforce nominal Winsen ME2-CO span whenever bit 1 (span gas cal) is clear,
+		 * so cleared/zero-only NVS records never retain a stale gas-calibrated slope. */
+		uint16_t eff_span = ((cfg->cal_flags & 0x02U) != 0U)
+			? cfg->span_uv_per_ppm_x10
+			: lmp91000_default_span_uv_per_ppm_x10((enum lmp_gain_idx)cfg->gain_idx);
 		int64_t v_zero_uv = ((int64_t)vdd_uv * (int64_t)cfg->zero_ratio_x10000 + 5000LL) / 10000LL;
 		int64_t delta_uv = (int64_t)co_uv - v_zero_uv;
-		int64_t ppm_x10_i64 = (delta_uv * 100LL) / (int64_t)cfg->span_uv_per_ppm_x10;
+		int64_t ppm_x10_i64 = (delta_uv * 100LL) / (int64_t)eff_span;
 
 		/* Allow slight negative display down to -5.0 ppm for baseline drift diagnostics */
 		if (ppm_x10_i64 < -50LL) {
@@ -401,7 +406,9 @@ void sensors_sample(const struct co_cal_config *cfg, bool force_slow,
 
 		if (cfg->aging_seconds < CO_MON_AGING_TARGET_S) {
 			mstate = MEAS_STATE_CONDITIONING;
-		} else if ((cfg->cal_flags & 0x03U) != 0x03U) {
+		} else if ((cfg->cal_flags & 0x01U) == 0U) {
+			/* Fresh-air zero cal (bit 0) unlocks valid PPM using nominal Winsen ME2-CO span;
+			 * optional span-gas cal (bit 1) remains supported anytime via BLE CMD_CAL_SPAN. */
 			mstate = MEAS_STATE_UNCALIBRATED;
 		} else {
 			mstate = MEAS_STATE_VALID;
@@ -425,6 +432,12 @@ void sensors_sample(const struct co_cal_config *cfg, bool force_slow,
 	out->storage_fet_short = g_fet_short;
 }
 
+void sensors_reset_filter(void)
+{
+	g_ema_init = false;
+	g_co_ema_ppm_x10 = 0.0f;
+}
+
 int sensors_capture_zero_ratio(uint16_t *zero_ratio_x10000_out)
 {
 	if (!g_sample_fresh || !g_afe_ok || g_fet_short || g_last_vdd_uv < 2700000) {
@@ -432,8 +445,8 @@ int sensors_capture_zero_ratio(uint16_t *zero_ratio_x10000_out)
 	}
 	int64_t ratio = ((int64_t)g_last_co_uv * 10000LL + (g_last_vdd_uv / 2)) / (int64_t)g_last_vdd_uv;
 
-	/* Zero baseline must be plausibly near 20% INT_Z (12.0% .. 30.0%) */
-	if (ratio < 1200LL || ratio > 3000LL) {
+	/* Tight clean-air zero window near 20% INT_Z (17.5% .. 22.0%) so hazardous CO cannot be zeroed out */
+	if (ratio < 1750LL || ratio > 2200LL) {
 		return -ERANGE;
 	}
 	*zero_ratio_x10000_out = (uint16_t)ratio;

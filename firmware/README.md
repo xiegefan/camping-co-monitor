@@ -1,35 +1,55 @@
 # CO Monitor Rev.C1 — nRF52840 固件 (NCS v3.4.3)
 
 > [!CAUTION]
-> **安全定位**：本设备为露营辅助一氧化碳监测与过夜数据记录仪，**未通过 UL 2034 / EN 50291 生命安全认证**；请务必与经认证的商品 CO 报警器共同使用。新焊好的 `ME2-CO-Φ14×5` 探头需通电老化 **≥ 48 小时** 并使用已知浓度标气完成零点/量程校准后方可进入 `VALID` 状态。
+> **安全定位**：本设备为露营辅助一氧化碳监测与过夜数据记录仪，**未通过 UL 2034 / EN 50291 生命安全认证**；请务必与经认证的商品 CO 报警器共同使用。新焊好的 `ME2-CO-Φ14×5` 探头需通电预热 **≥ 48 小时** 并在洁净空气下完成零点校准后方可进入 `VALID` 状态（灵敏度默认使用炜盛出厂标称值，诊断页显示 `OK NOM`；若使用标气完成量程标定后显示 `SYS OK`）。
 
-## 1. 快速编译
+## 1. 快速编译（MCUboot + BLE OTA 双槽 sysbuild）
 
 ### 方式 A：PowerShell 一键编译
 ```powershell
-cd E:\kingbort\HARDWARE\firmware
+cd E:\kingbort\HARDWARE\camping-co-monitor\firmware
 .\build.ps1 -Pristine
 ```
-生成的烧录文件位于 `firmware/build/zephyr/zephyr.hex`（起始地址 `0x00000000`，可直接通过 SWD 烧录，无需 MCUboot）。
+需提前在仓库外放置专属 ECDSA-P256 签名私钥（默认路径 `E:\kingbort\HARDWARE\.keys\co_monitor_ec256.pem`，绝不提交 Git）。
+编译产物：
+- **首次 SWD 工厂烧录（MCUboot + 已签名主程序）**：`firmware/build/merged.hex`
+- **封壳后蓝牙无线升级包（BLE OTA）**：`firmware/build/dfu_application.zip` 或 `firmware/build/firmware/zephyr/zephyr.signed.bin`
 
 ### 方式 B：nRF Connect for VS Code
-1. 在 VS Code 打开 `E:\kingbort\HARDWARE\firmware`
+1. 在 VS Code 打开 `E:\kingbort\HARDWARE\camping-co-monitor\firmware`
 2. 左侧 **nRF Connect → Add Build Configuration**
-3. Board target 选择 **`nrf52840dk/nrf52840`**，勾选 **No sysbuild**（或命令行带 `--no-sysbuild`），点 **Build**（会自动加载 `boards/nrf52840dk_nrf52840.overlay`）。
+3. Board target 选择 **`nrf52840dk/nrf52840`**，使用 **Sysbuild**（自动加载 `sysbuild.conf` 与 `boards/nrf52840dk_nrf52840.overlay`），点 **Build**。
 
-## 2. J-Link V9 SWD 烧录与实时日志
+## 2. 首次 SWD 烧录与后续蓝牙无线升级（BLE OTA）
 
-接线（对应主板 `J3` SWD 焊盘）：`VTref → +3V0`、`SWDIO`、`SWCLK`、`RESET → P0.18`、`GND`。
-> 兼容版 J-Link V9 若弹窗提示升级固件，请点击 **No**。
+### 首次工厂烧录（封壳前）
+接线（对应主板 `J3` SWD 焊盘）：`VTref → +3V0`、`SWDIO`、`SWCLK`、`GND`。
+> 兼容版 / 隔离版 J-Link 切勿升级仿真器固件。
 
-烧录：
-```powershell
-nrfjprog -f nrf52 --program build/zephyr/zephyr.hex --sectorerase --verify --reset
-# 或在 VS Code nRF Connect 插件中直接点 Flash
-```
-查看实时调试日志（零 UART 引脚占用）：打开 **SEGGER RTT Viewer**（Target `nRF52840_xxAA`，SWD 4000 kHz）。
+烧录 `build/merged.hex` 到 `0x00000000`。查看实时日志：打开 **SEGGER RTT Viewer**（Target `nRF52840_xxAA`，SWD 1000~4000 kHz）。
+
+### 封壳后蓝牙无线升级（`nRF Device Manager`）
+1. 升级版本号请先递增 `firmware/VERSION`，再运行 `.\build.ps1`；
+2. **双击机身 `SW1` 侧键**（开启 120 秒物理 DFU 授权窗口，上传数据包期间自动续期，报警期间自动禁止重启/升级）；
+3. 手机打开 Nordic 官方 **`nRF Device Manager`** 连接 **`CO-Mon-C1`** → 选 `dfu_application.zip` / `zephyr.signed.bin` → 选择 **Test and Confirm**（远端无法强行绕过回滚；新固件需连续稳定运行 10 秒且蓝牙/看门狗/传感全部健康才自行永久确认，否则 30 秒后自动重启并由 MCUboot 回滚回上一版）。
 
 ## 3. 按键交互（侧键 `SW1`）
+
+### 已定稿的 OLED 界面
+
+Rev.C1 使用 SH1106，分辨率为 128 × 64。三页共用顶部状态栏，中间的长条代表当前页，另外两点代表其余页面。蓝牙断开时显示叉号，已连接但尚无信号强度数据时只显示蓝牙图标。右上角的电量为电压估算值。
+
+| 页面 | 显示内容 |
+| --- | --- |
+| 主读数 | CO 浓度保留一位小数，右侧显示状态，底部显示温湿度。浓度条的两处中间刻度对应设备配置的预警和报警阈值。 |
+| 趋势 | 曲线使用最近 61 条记录，右端 `LAST` 表示最近一条。报警状态变化会额外写入日志，所以 `-60` 和 `-30` 按记录数计。无效数据处断线。 |
+| 诊断 | 显示 VBAT、AFE、VOUT 和 SHT40 状态。配置授权期间额外显示增益和日志条数。 |
+
+老化期间显示剩余 `HH:MM`，老化完成但校准未完成时显示「待校」。只有测量有效、无故障、无告警且读数低于预警阈值时才显示「正常」。读数达到预警阈值、报警状态机仍在计时时显示「偏高」。预警、报警、故障和超限反白显示。消音期间保留「报警」并标注 `HUSH!`。
+
+显示逻辑位于 [oled_ui.c](src/oled_ui.c)，字形位于 [oled_glyphs.h](src/oled_glyphs.h)。告警判定由 [alarm.c](src/alarm.c) 负责，显示层只读取状态。
+
+### 按键操作
 
 | 操作 | 功能 |
 | :--- | :--- |

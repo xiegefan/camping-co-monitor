@@ -1,0 +1,67 @@
+/*
+ * MCUboot hardware overlay for Camping CO Monitor Rev.C1 (E73-2G4M08S1C)
+ * Guarantees normal 3.0 V power config, pin-safe disabled DK peripherals,
+ * and identical 1 MB Flash partition layout to the application overlay.
+ */
+
+/ {
+	chosen {
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+		/delete-property/ zephyr,uart-mcumgr;
+		/delete-property/ zephyr,bt-mon-uart;
+		/delete-property/ zephyr,bt-c2h-uart;
+		/delete-property/ zephyr,ieee802154;
+		zephyr,code-partition = &boot_partition;
+	};
+};
+
+&reg0 { status = "disabled"; };
+&reg1 { regulator-initial-mode = <NRF5X_REG_MODE_DCDC>; };
+&uicr { gpio-as-nreset; };
+
+&uart0 { status = "disabled"; };
+&uart1 { status = "disabled"; };
+&spi0  { status = "disabled"; };
+&spi1  { status = "disabled"; };
+&spi2  { status = "disabled"; };
+&spi3  { status = "disabled"; /delete-property/ cs-gpios; };
+&qspi  { status = "disabled"; };
+&usbd  { status = "disabled"; };
+&nfct  { status = "disabled"; };
+&ieee802154 { status = "disabled"; };
+
+&flash0 {
+	/delete-node/ partitions;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_partition: partition@0 {
+			label = "mcuboot";
+			reg = <0x00000000 0x0000c000>;
+		};
+
+		slot0_partition: partition@c000 {
+			label = "image-0";
+			reg = <0x0000c000 0x0005a000>;
+		};
+
+		slot1_partition: partition@66000 {
+			label = "image-1";
+			reg = <0x00066000 0x0005a000>;
+		};
+
+		log_partition: partition@c0000 {
+			label = "log_partition";
+			reg = <0x000c0000 0x00038000>;
+		};
+
+		storage_partition: partition@f8000 {
+			label = "storage";
+			reg = <0x000f8000 0x00008000>;
+		};
+	};
+};

@@ -26,6 +26,9 @@ int sensors_capture_zero_ratio(uint16_t *zero_ratio_x10000_out);
 int sensors_capture_span(const struct co_cal_config *cfg, uint16_t ref_ppm_x10,
 			 uint16_t *span_uv_per_ppm_x10_out);
 
+/* Reset EMA filter after zero/span calibration so new readings reflect immediately */
+void sensors_reset_filter(void);
+
 /* Electronic health check (returns 0 if AFE + SHT40 + VBAT OK; NOT a gas test) */
 uint8_t sensors_run_electronic_check(enum lmp_gain_idx gain_idx, bool fet_short);
 

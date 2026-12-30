@@ -17,6 +17,10 @@ typedef int (*ble_ctrl_enqueue_cb_t)(const struct ble_ctrl_req *req);
 
 int ble_svc_init(ble_ctrl_enqueue_cb_t enqueue_cb, uint16_t reset_reason);
 bool ble_svc_is_connected(void);
+bool ble_svc_is_healthy(void);
+
+/* OLED only. Get cached 1..3 bars (0 if unknown) and request a refresh if due. */
+uint8_t ble_svc_signal_bars(void);
 
 /* Trigger 60 s high-visibility 100 ms advertising burst */
 void ble_svc_boost_advertising(void);

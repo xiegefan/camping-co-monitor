@@ -5,6 +5,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <hal/nrf_ficr.h>
+#include <zephyr/app_version.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
@@ -190,18 +192,18 @@ static int sh1106_init_seq(void)
 		0x10,       /* Higher column start = 0 */
 		0x40,       /* Display start line = 0 */
 		0xB0,       /* Page 0 */
-		0x81, 0xDF, /* High contrast for smoked black-tea acrylic window */
+		0x81, 0xFF, /* Max contrast (255/255) for smoked black-tea acrylic window */
 		0xA1,       /* Segment remap (col 127 -> SEG0) */
 		0xA6,       /* Normal display */
 		0xA8, 0x3F, /* Multiplex ratio = 64 */
 		0xAD, 0x8B, /* SH1106 internal DC-DC charge pump ON */
-		0x32,       /* Pump voltage 8.0 V */
+		0x32,       /* Pump voltage 8.0 V (stable on 3.0 V LDO rail without sag) */
 		0xC8,       /* COM scan dec (top-to-bottom) */
 		0xD3, 0x00, /* Display offset = 0 */
 		0xD5, 0x80, /* Display clock divide */
-		0xD9, 0x22, /* Pre-charge period */
+		0xD9, 0x22, /* Standard SH1106 pre/dis-charge period (0x11 blanks panel) */
 		0xDA, 0x12, /* COM pins hardware config */
-		0xDB, 0x35, /* VCOMH deselect level */
+		0xDB, 0x35, /* Standard SH1106 VCOMH deselect level */
 	};
 
 	/* Wait for SH1106 onboard RC reset to release (measured ~43 ms on Rev.C1 1.3" module) */
@@ -783,6 +785,27 @@ static int trend_py(int32_t val_x10, uint16_t cap)
 	return 49 - (20 * MIN(val_x10, cap_x10) + cap_x10 / 2) / cap_x10;
 }
 
+static const char *oled_unit_tag(void)
+{
+	static char tag[2];
+
+	if (tag[0] == '\0') {
+		uint64_t devid = ((uint64_t)nrf_ficr_deviceid_get(NRF_FICR, 1) << 32) |
+				 (uint64_t)nrf_ficr_deviceid_get(NRF_FICR, 0);
+
+		if (devid == 0x20A88C4ACC3E6C4FULL) {
+			tag[0] = 'A';
+		} else if (devid == 0x527D95C0B4A7A5D5ULL) {
+			tag[0] = 'B';
+		} else {
+			static const char hex[] = "0123456789ABCDEF";
+			tag[0] = hex[devid & 0x0FU];
+		}
+		tag[1] = '\0';
+	}
+	return tag;
+}
+
 static void render_top_bar(const struct co_telemetry *tel, bool ble_connected, bool danger)
 {
 	static const uint8_t bt_icon[9] = { 4, 6, 21, 14, 4, 14, 21, 6, 4 };
@@ -821,6 +844,14 @@ static void render_top_bar(const struct co_telemetry *tel, bool ble_connected, b
 		draw_text_prop(25, 2, "CHG", false, UI_ALIGN_LEFT, true, 1);
 	} else if ((flags & FLAG_CHARGE_FULL) != 0U) {
 		draw_text_prop(25, 2, "FULL", false, UI_ALIGN_LEFT, true, 1);
+	} else {
+		/* Distinct rounded pill badge ('A' / 'B') from chip FICR DEVICEID */
+		fb_rect_fill(25, 1, 11, 9, true);
+		fb_pixel(25, 1, false);
+		fb_pixel(35, 1, false);
+		fb_pixel(25, 9, false);
+		fb_pixel(35, 9, false);
+		draw_text_prop(28, 2, oled_unit_tag(), false, UI_ALIGN_LEFT, false, 1);
 	}
 
 	int px = 53;
@@ -1053,6 +1084,12 @@ static void render_page_diag(const struct co_telemetry *tel,
 	render_top_bar(tel, ble_connected, highlight_mode(mode));
 
 	draw_zh12_pair(3, 12, ZH12_DIAG, true);
+	{
+		char ver_buf[16];
+
+		snprintf(ver_buf, sizeof(ver_buf), "V%s", APP_VERSION_STRING);
+		draw_text_prop(34, 15, ver_buf, false, UI_ALIGN_LEFT, true, 1);
+	}
 
 	static const char *const statuses[] = {
 		[UI_MODE_NORMAL] = "SYS OK", [UI_MODE_PREWARN] = "WARN",

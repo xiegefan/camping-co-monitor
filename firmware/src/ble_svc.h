@@ -17,6 +17,8 @@ typedef int (*ble_ctrl_enqueue_cb_t)(const struct ble_ctrl_req *req);
 
 int ble_svc_init(ble_ctrl_enqueue_cb_t enqueue_cb, uint16_t reset_reason);
 bool ble_svc_is_connected(void);
+/* True while actively connected OR within 65 s of a valid CO GATT peer access (Hub poll). */
+bool ble_svc_is_linked(void);
 bool ble_svc_is_healthy(void);
 
 /* OLED only. Get cached 1..3 bars (0 if unknown) and request a refresh if due. */

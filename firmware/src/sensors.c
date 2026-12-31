@@ -1,5 +1,6 @@
 #include "sensors.h"
 #include "lmp91000.h"
+#include "oled_ui.h"
 #include "sht40.h"
 
 #include <errno.h>
@@ -44,11 +45,19 @@ static const struct gpio_dt_spec g_chg_stdby = GPIO_DT_SPEC_GET(ZEPHYR_USER_NODE
 /* EMA smoothing time constant (seconds) — monotonic dt independent */
 #define CO_EMA_TAU_S            6.0f
 
+/* VBAT sampling cadence: 60 s at rest (saves 6x divider power + avoids OLED sag),
+ * 10 s on USB charging, 120 s fallback if OLED stays continuously awake on battery. */
+#define VBAT_REST_INTERVAL_MS   60000LL
+#define VBAT_CHG_INTERVAL_MS    10000LL
+#define VBAT_AWAKE_FALLBACK_MS  120000LL
+#define VBAT_EMA_ALPHA          0.25f
+
 static bool g_afe_ok;
 static bool g_fet_short;
 static enum lmp_gain_idx g_gain_idx = LMP_GAIN_350K;
 static int64_t g_last_saadc_cal_ms;
 static int64_t g_last_slow_ms;
+static int64_t g_last_vbat_ms;
 static int64_t g_last_verify_ms;
 static int64_t g_last_sample_ms;
 static int16_t g_last_cal_temp_x100 = TEMP_C_X100_INVALID;
@@ -62,6 +71,9 @@ static int32_t g_last_vdd_uv;
 static int16_t g_cached_temp_x100 = TEMP_C_X100_INVALID;
 static uint16_t g_cached_rh_x100 = RH_X100_INVALID;
 static uint16_t g_cached_vbat_mv = 3700U;
+static float g_vbat_ema_mv = 3700.0f;
+static bool g_vbat_init;
+static bool g_vbat_raw_low;
 static bool g_sht_ok;
 static bool g_prev_vbus;
 
@@ -192,10 +204,13 @@ int sensors_init(const struct co_cal_config *cfg)
 	g_afe_ok = (lmp91000_configure(g_i2c0, g_gain_idx, g_fet_short) == 0);
 	g_last_saadc_cal_ms = 0;
 	g_last_slow_ms = 0;
+	g_last_vbat_ms = 0;
 	g_last_verify_ms = k_uptime_get();
 	g_last_sample_ms = 0;
 	g_ema_init = false;
 	g_sample_fresh = false;
+	g_vbat_init = false;
+	g_vbat_raw_low = false;
 
 	return g_afe_ok ? 0 : -EIO;
 }
@@ -252,19 +267,40 @@ void sensors_sample(const struct co_cal_config *cfg, bool force_slow,
 
 	g_prev_vbus = vbus;
 
-	/* Slow sensors every 10 s (or forced / VBUS change) */
-	if (force_slow || vbus_changed || g_last_slow_ms == 0 || (now_ms - g_last_slow_ms) >= 10000LL) {
-		g_last_slow_ms = now_ms;
-
+	/* VBAT sampling: prefer zero-load resting OCV (OLED off) every 60 s; 10 s on USB;
+	 * skip sampling during brief OLED wake (<120 s) so 20 mA display sag doesn't jitter SoC. */
+	bool oled_on = oled_ui_is_awake();
+	int64_t vbat_interval = vbus ? VBAT_CHG_INTERVAL_MS
+				     : (oled_on ? VBAT_AWAKE_FALLBACK_MS : VBAT_REST_INTERVAL_MS);
+	if (force_slow || vbus_changed || !g_vbat_init ||
+	    (now_ms - g_last_vbat_ms) >= vbat_interval) {
 		uint16_t vbat = 0;
 
 		if (saadc_read_vbat_mv(&vbat) == 0) {
-			g_cached_vbat_mv = vbat;
+			g_last_vbat_ms = now_ms;
+			if (!g_vbat_init || force_slow || vbus_changed) {
+				g_vbat_ema_mv = (float)vbat;
+				g_vbat_init = true;
+			} else {
+				g_vbat_ema_mv += VBAT_EMA_ALPHA * ((float)vbat - g_vbat_ema_mv);
+			}
+			int32_t filt_mv = (int32_t)lroundf(g_vbat_ema_mv);
+			if (filt_mv < 0) {
+				filt_mv = 0;
+			} else if (filt_mv > 6000) {
+				filt_mv = 6000;
+			}
+			g_cached_vbat_mv = (uint16_t)filt_mv;
+			g_vbat_raw_low = (vbat < 3200U);
 		} else {
 			fault_mask |= FAULT_ADC;
 		}
+	}
 
-		/* SHT40 fault is isolated so it never blocks CO AFE monitoring */
+	/* SHT40 every 10 s (or forced / VBUS change), isolated so it never blocks CO AFE */
+	if (force_slow || vbus_changed || g_last_slow_ms == 0 || (now_ms - g_last_slow_ms) >= 10000LL) {
+		g_last_slow_ms = now_ms;
+
 		int16_t t = 0;
 		uint16_t rh = 0;
 
@@ -286,7 +322,7 @@ void sensors_sample(const struct co_cal_config *cfg, bool force_slow,
 		flags |= FLAG_CHG_TEMP_WARN;
 	}
 
-	if (g_cached_vbat_mv < 3300U) {
+	if (g_cached_vbat_mv < 3300U || g_vbat_raw_low) {
 		fault_mask |= FAULT_VBAT_LOW;
 	}
 

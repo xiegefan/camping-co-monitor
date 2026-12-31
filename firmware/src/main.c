@@ -613,7 +613,8 @@ int main(void)
 
 		/* 6. Update monotonic alarm state machine */
 		bool ble_conn = ble_svc_is_connected();
-		bool alarm_changed = alarm_update(&g_cfg, &g_tel, ble_conn);
+		bool ble_linked = ble_svc_is_linked();
+		bool alarm_changed = alarm_update(&g_cfg, &g_tel, ble_linked);
 #if defined(CONFIG_MCUMGR_MGMT_NOTIFICATION_HOOKS)
 		dfu_gate_set_hazard(is_hazardous_state());
 #endif
@@ -640,7 +641,7 @@ int main(void)
 		ble_svc_update(&g_tel, &g_cfg);
 
 		/* 9. Refresh power-gated OLED */
-		oled_ui_tick(&g_tel, &g_cfg, ble_conn, storage_log_get_count());
+		oled_ui_tick(&g_tel, &g_cfg, ble_linked, storage_log_get_count());
 
 		/* 10. Feed hardware watchdog after healthy cycle completion */
 		bool wdt_fed = false;

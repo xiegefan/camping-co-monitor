@@ -379,15 +379,83 @@ void oled_ui_show_selftest(uint8_t err_mask)
 	oled_ui_wake(6000U);
 }
 
-static uint8_t vbat_to_pct(uint16_t mv)
+/* Single-cell 3.7 V LiPo resting OCV curve (0.01C ultra-low standby discharge) */
+static uint8_t vbat_to_pct_raw(uint16_t mv)
 {
-	if (mv >= 4150U) {
+	static const uint16_t ocv_mv[] = {
+		3300U, 3500U, 3630U, 3690U, 3730U, 3770U,
+		3810U, 3860U, 3930U, 4010U, 4100U, 4180U
+	};
+	static const uint8_t ocv_pct[] = {
+		0U, 5U, 10U, 20U, 30U, 40U,
+		50U, 60U, 70U, 80U, 90U, 100U
+	};
+	const size_t n = ARRAY_SIZE(ocv_mv);
+
+	if (mv >= ocv_mv[n - 1U]) {
 		return 100U;
 	}
-	if (mv <= 3300U) {
+	if (mv <= ocv_mv[0]) {
 		return 0U;
 	}
-	return (uint8_t)(((uint32_t)(mv - 3300U) * 100U) / (4150U - 3300U));
+	for (size_t i = 0U; i < n - 1U; i++) {
+		if (mv <= ocv_mv[i + 1U]) {
+			uint32_t span_mv = (uint32_t)(ocv_mv[i + 1U] - ocv_mv[i]);
+			uint32_t span_pct = (uint32_t)(ocv_pct[i + 1U] - ocv_pct[i]);
+			uint32_t num = (uint32_t)(mv - ocv_mv[i]) * span_pct + (span_mv / 2U);
+
+			return (uint8_t)(ocv_pct[i] + num / span_mv);
+		}
+	}
+	return 100U;
+}
+
+static bool g_disp_soc_init;
+static uint8_t g_disp_soc_pct;
+static bool g_disp_was_on_vbus;
+
+/* Stabilized battery %: monotonic non-rebound on battery, smooth rise on USB charge. */
+static void update_display_soc(const struct co_telemetry *tel)
+{
+	if ((tel->fault_mask & FAULT_ADC) != 0U) {
+		return;
+	}
+
+	uint8_t flags = tel->flags;
+	bool on_vbus = (flags & (FLAG_VBUS_PRESENT | FLAG_CHARGING | FLAG_CHARGE_FULL)) != 0U;
+	uint8_t raw = vbat_to_pct_raw(tel->vbat_mv);
+
+	if ((flags & FLAG_CHARGE_FULL) != 0U && tel->vbat_mv >= 4050U) {
+		raw = 100U;
+	}
+
+	if (!g_disp_soc_init) {
+		g_disp_soc_pct = raw;
+		g_disp_soc_init = true;
+	} else if (on_vbus) {
+		/* While charging, allow rise; only drop if charger drops significantly */
+		if (raw > g_disp_soc_pct || (uint16_t)raw + 15U < (uint16_t)g_disp_soc_pct) {
+			g_disp_soc_pct = raw;
+		}
+	} else if (g_disp_was_on_vbus) {
+		/* Just unplugged USB: re-anchor to true unloaded cell OCV */
+		g_disp_soc_pct = raw;
+	} else {
+		/* On battery: monotonic down only (ignore transient load/temp rebound < 15%) */
+		if (raw < g_disp_soc_pct || (uint16_t)raw >= (uint16_t)g_disp_soc_pct + 15U) {
+			g_disp_soc_pct = raw;
+		}
+	}
+
+	g_disp_was_on_vbus = on_vbus;
+}
+
+static uint8_t vbat_to_pct(uint16_t mv)
+{
+	if (g_disp_soc_init) {
+		return g_disp_soc_pct;
+	}
+	return vbat_to_pct_raw(mv);
 }
 
 enum ui_align {
@@ -1239,6 +1307,10 @@ void oled_ui_tick(const struct co_telemetry *tel, const struct co_cal_config *cf
 		  bool ble_connected, uint32_t log_count)
 {
 	int64_t now = k_uptime_get();
+
+	/* Track stabilized battery SoC even while OLED is asleep */
+	update_display_soc(tel);
+
 	/* An incoming warning takes precedence over a self-test or secondary page. */
 	bool urgent = tel->alarm_state == ALARM_STATE_ALARM ||
 		      tel->alarm_state == ALARM_STATE_PREWARN ||

@@ -59,11 +59,22 @@ static struct k_work_delayable g_adv_slow_work;
 static struct k_work_delayable g_adv_restart_work;
 
 /* Screen-driven only. Keep controller requests off the sampling/alarm thread. */
-#define RSSI_REFRESH_MS 2000LL
+#define RSSI_REFRESH_MS   2000LL
+#define PEER_LINK_HOLD_MS 65000LL /* > 2.5x Camping Hub 25 s GATT poll cycle */
 static struct k_work g_rssi_work;
 static int64_t g_rssi_next_ms;
 static int64_t g_rssi_expire_ms;
 static uint8_t g_signal_bars;
+static int64_t g_last_peer_active_ms;
+static uint8_t g_last_peer_bars;
+
+static void mark_peer_activity_locked(bool *trigger_rssi)
+{
+	g_last_peer_active_ms = k_uptime_get();
+	if (trigger_rssi != NULL) {
+		*trigger_rssi = (g_conn != NULL && g_signal_bars == 0U);
+	}
+}
 
 /* Safe reference-counted connection getter (prevents use-after-unref on disconnect, P0-5) */
 static struct bt_conn *ble_get_conn_ref(bool *notify_flag_ptr)
@@ -82,10 +93,16 @@ static ssize_t read_telemetry(struct bt_conn *conn, const struct bt_gatt_attr *a
 			      void *buf, uint16_t len, uint16_t offset)
 {
 	uint8_t copy[20];
+	bool need_rssi = false;
 
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	memcpy(copy, g_tel_wire, sizeof(copy));
+	mark_peer_activity_locked(&need_rssi);
 	k_mutex_unlock(&g_ble_mutex);
+
+	if (need_rssi) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
+	}
 	return bt_gatt_attr_read(conn, attr, buf, len, offset, copy, sizeof(copy));
 }
 
@@ -93,39 +110,68 @@ static ssize_t read_diag(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			 void *buf, uint16_t len, uint16_t offset)
 {
 	uint8_t copy[20];
+	bool need_rssi = false;
 
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	memcpy(copy, g_diag_wire, sizeof(copy));
+	mark_peer_activity_locked(&need_rssi);
 	k_mutex_unlock(&g_ble_mutex);
+
+	if (need_rssi) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
+	}
 	return bt_gatt_attr_read(conn, attr, buf, len, offset, copy, sizeof(copy));
 }
 
 static void tel_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
 {
 	ARG_UNUSED(attr);
+	bool need_rssi = false;
+
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	g_tel_notify_en = (value == BT_GATT_CCC_NOTIFY);
+	if (g_tel_notify_en) {
+		mark_peer_activity_locked(&need_rssi);
+	}
 	k_mutex_unlock(&g_ble_mutex);
+	if (need_rssi) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
+	}
 }
 
 static void ctrl_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
 {
 	ARG_UNUSED(attr);
+	bool need_rssi = false;
+
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	g_ctrl_notify_en = (value == BT_GATT_CCC_NOTIFY);
+	if (g_ctrl_notify_en) {
+		mark_peer_activity_locked(&need_rssi);
+	}
 	k_mutex_unlock(&g_ble_mutex);
+	if (need_rssi) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
+	}
 }
 
 static void hist_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
 {
 	ARG_UNUSED(attr);
+	bool need_rssi = false;
+
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
 	g_hist_notify_en = (value == BT_GATT_CCC_NOTIFY);
-	if (!g_hist_notify_en) {
+	if (g_hist_notify_en) {
+		mark_peer_activity_locked(&need_rssi);
+	} else {
 		g_sync_active = false;
 		g_hist_cursor.active = false;
 	}
 	k_mutex_unlock(&g_ble_mutex);
+	if (need_rssi) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
+	}
 }
 
 static ssize_t write_control(struct bt_conn *conn, const struct bt_gatt_attr *attr,
@@ -167,6 +213,15 @@ static ssize_t write_control(struct bt_conn *conn, const struct bt_gatt_attr *at
 
 	if (offset != 0U || len < 1U || len > 16U) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+	}
+
+	bool need_rssi = false;
+
+	k_mutex_lock(&g_ble_mutex, K_FOREVER);
+	mark_peer_activity_locked(&need_rssi);
+	k_mutex_unlock(&g_ble_mutex);
+	if (need_rssi) {
+		(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
 	}
 
 	const uint8_t *raw = (const uint8_t *)buf;
@@ -316,6 +371,8 @@ static void connected(struct bt_conn *conn, uint8_t err)
 
 	k_work_cancel_delayable(&g_adv_slow_work);
 	k_work_cancel_delayable(&g_adv_restart_work);
+	/* Sample RSSI promptly during short Hub GATT polls before disconnect */
+	(void)k_work_submit_to_queue(&g_hist_wq, &g_rssi_work);
 	LOG_INF("BLE connected (MTU=%u)", bt_gatt_get_mtu(conn));
 }
 
@@ -405,9 +462,10 @@ static void rssi_work_handler(struct k_work *work)
 		uint8_t bars = read_signal_bars(conn);
 
 		k_mutex_lock(&g_ble_mutex, K_FOREVER);
-		if (conn == g_conn) {
+		if (conn == g_conn && bars > 0U) {
 			g_signal_bars = bars;
 			g_rssi_expire_ms = k_uptime_get() + 2 * RSSI_REFRESH_MS;
+			g_last_peer_bars = bars;
 		}
 		k_mutex_unlock(&g_ble_mutex);
 		bt_conn_unref(conn);
@@ -419,9 +477,16 @@ uint8_t ble_svc_signal_bars(void)
 	int64_t now = k_uptime_get();
 
 	k_mutex_lock(&g_ble_mutex, K_FOREVER);
-	bool refresh = g_conn && now >= g_rssi_next_ms;
-	/* A new wake after a long sleep should not show stale strength. */
-	uint8_t bars = now < g_rssi_expire_ms ? g_signal_bars : 0U;
+	bool linked_recent = (g_last_peer_active_ms > 0) &&
+			     ((now - g_last_peer_active_ms) < PEER_LINK_HOLD_MS);
+	bool refresh = (g_conn != NULL) && (now >= g_rssi_next_ms);
+	uint8_t bars = 0U;
+
+	if (g_conn != NULL && now < g_rssi_expire_ms && g_signal_bars > 0U) {
+		bars = g_signal_bars;
+	} else if (linked_recent) {
+		bars = g_last_peer_bars;
+	}
 	if (refresh) {
 		g_rssi_next_ms = now + RSSI_REFRESH_MS;
 	}
@@ -563,6 +628,18 @@ bool ble_svc_is_connected(void)
 	bool conn = (g_conn != NULL);
 	k_mutex_unlock(&g_ble_mutex);
 	return conn;
+}
+
+bool ble_svc_is_linked(void)
+{
+	int64_t now = k_uptime_get();
+
+	k_mutex_lock(&g_ble_mutex, K_FOREVER);
+	bool linked = (g_conn != NULL) ||
+		      (g_last_peer_active_ms > 0 &&
+		       (now - g_last_peer_active_ms) < PEER_LINK_HOLD_MS);
+	k_mutex_unlock(&g_ble_mutex);
+	return linked;
 }
 
 bool ble_svc_is_healthy(void)
